@@ -28,7 +28,7 @@ pub struct Media {
     pub height: u32,
 }
 
-/// Hastr's own version: its notes (HATTR_CHANGELOG.md) count from it, not
+/// Hastr's own version: its notes (CHANGELOG.md) count from it, not
 /// from Herdr's (the base it builds on).
 pub const HATTR_VERSION: &str = "0.1.0-beta.3";
 
@@ -158,7 +158,7 @@ pub fn has(version: &str) -> bool {
 
 fn all() -> Vec<Note> {
     // Hastr: its own notes only (Herdr's releases aren't what this app gets).
-    let mut notes = parse(include_str!("../HATTR_CHANGELOG.md"));
+    let mut notes = parse(include_str!("../CHANGELOG.md"));
     notes.sort_by(|a, b| if crate::update::newer(&a.version, &b.version) { std::cmp::Ordering::Less } else if crate::update::newer(&b.version, &a.version) { std::cmp::Ordering::Greater } else { std::cmp::Ordering::Equal });
     notes
 }
@@ -336,10 +336,10 @@ mod tests {
     }
     #[test]
     fn hattr_notes_are_its_own() {
-        // Herdr's fetched releases never show: Hastr reads HATTR_CHANGELOG.md only.
+        // Herdr's fetched releases never show: Hastr reads CHANGELOG.md only.
         let previous = FETCHED.lock().unwrap().replace(parse("## [99.0.0] - 2026-10-30\n- Test release\n"));
         assert!(!has("99.0.0"));
-        assert!(has(HATTR_VERSION), "HATTR_CHANGELOG.md has a section for HATTR_VERSION");
+        assert!(has(HATTR_VERSION), "CHANGELOG.md has a section for HATTR_VERSION");
         *FETCHED.lock().unwrap() = previous;
     }
     #[test]
@@ -440,6 +440,6 @@ mod tests {
         assert_eq!(notes[1].items[0].detail, "Another thing");
         assert!(notes[1].items[0].headline.is_empty());
         assert!(!notes[1].items[0].fixed);
-        assert_eq!(parse(include_str!("../CHANGELOG.md"))[0].version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(parse(include_str!("../docs/upstream/CHANGELOG.herdr.md"))[0].version, env!("CARGO_PKG_VERSION"));
     }
 }

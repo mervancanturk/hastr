@@ -1,33 +1,16 @@
 # Contributing to Hastr
 
-Hastr is Herdr with yaylas and more on top. Issues and pull requests are
-welcome here.
+Issues and pull requests are welcome at https://github.com/mervancanturk/hastr.
 
-**Report Hastr problems here, never to Herdr.** If a bug is also in Herdr
-itself, say so in the issue; we decide together whether it goes upstream.
+- **Bugs:** open an issue with your Hastr version (`hastr --version`), OS and
+  what happened. Remove secrets from logs and screenshots.
+- **Changes:** keep them small and focused, and add a test in the existing
+  style (Rust tests next to the code, JavaScript tests in `scripts/*.test.ts`).
+  Run `cargo test -p herdr-app` and `bun test scripts` before you open a pull request.
+- **Changes to Herdr's files** are marked with a `HATTR:` note so upstream
+  merges stay easy. Release notes go in [CHANGELOG.md](CHANGELOG.md).
+- **Releasing** is the maintainer's job: [docs/RELEASING.md](docs/RELEASING.md).
+- Upstream's own developer guide, kept for reference:
+  [docs/upstream/](docs/upstream/).
 
-## Issues
-
-Open one for bugs, for ideas about yaylas, machines and the coming tunnel,
-guest and mobile work, or for anything that feels off. Screenshots help. In
-the app, Settings › Send feedback opens an issue with your text.
-
-## Pull requests
-
-- Discuss bigger changes in an issue first. Keep PRs small and focused.
-- Keep the change to Herdr's files small and mark it with a `HATTR:` note, so
-  bringing in new Herdr versions stays easy. New Hastr code goes in its own
-  files where it can (`src/yayla.rs`, `defaults/mods/yayla/`).
-- Never touch a running Herdr or its herdr-core while testing: use
-  `scripts/hattr-dev up | shot | do | down`, which runs fully isolated.
-- Run `cargo +1.95.0 test` and
-  `bun test scripts/api-lock.test.ts scripts/default-layout-storage.test.ts scripts/tabs.test.ts`.
-- The mod API (`defaults/herdr.d.ts`) is locked in `api/`: change both files
-  and the kitchen-sink fixture together.
-- When dependencies change, run `bun scripts/notices.ts` (licenses).
-
-By sending a pull request you agree it is licensed under Apache-2.0, like the
-rest of the project.
-
-Herdr's own contributing guide is in its repo:
-https://github.com/herdrdev/herdr-app/blob/master/CONTRIBUTING.md
+Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).

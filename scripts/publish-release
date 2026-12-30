@@ -26,7 +26,7 @@ have=""; missing=""
 for t in linux-x86_64 linux-aarch64 macos-aarch64 windows-x86_64; do
   if [[ -f Hastr-$t.tar.gz ]]; then have="$have $t"; else missing="$missing $t"; fi
 done
-notes=$(awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' ../HATTR_CHANGELOG.md)
+notes=$(awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' ../CHANGELOG.md)
 body="${notes:-Hastr $version}
 
 **Beta, unsigned builds.** macOS: right-click Hastr.app and choose Open (once). Windows: SmartScreen shows More info, then Run anyway. Linux: no signing needed.

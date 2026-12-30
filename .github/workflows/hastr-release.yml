@@ -15,7 +15,7 @@
 # Built with HATTR_RELEASE (updates itself), never HERDR_APP_RELEASE (that one
 # turns on Herdr's usage reports; Hastr sends none).
 # Before running: bump HATTR_VERSION and src/update_notes.rs, add the section to
-# HATTR_CHANGELOG.md. Tags are hastr-v*; upstream's release.yml is removed here.
+# CHANGELOG.md. Tags are hastr-v*; upstream's release.yml is removed here.
 name: hastr-release
 
 on:

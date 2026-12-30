@@ -427,7 +427,7 @@ impl Updater {
             return Ok(());
         }
         let version = &release.version;
-        // HATTR: its notes are inside the new build (HATTR_CHANGELOG.md).
+        // HATTR: its notes are inside the new build (CHANGELOG.md).
 
         tracing::info!("downloading Hastr {version}");
         let work = beside(root, ".download");

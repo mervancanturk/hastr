@@ -4,197 +4,103 @@
 
 <h1 align="center">Hastr</h1>
 
+<p align="center"><b>Terminals and coding agents, in separate worlds.</b></p>
+
 <p align="center">
-  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Made%20with-Claude%20Code-D97757?logo=claude&logoColor=white" alt="Made with Claude Code"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-3f74d9" alt="License: Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-2f8f55" alt="Platform: macOS, Linux, Windows">
-  <img src="https://img.shields.io/badge/based%20on-Herdr-c8653a" alt="Based on Herdr">
+  <img src="https://img.shields.io/badge/status-beta-c8653a" alt="Status: beta">
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-2f8f55" alt="Platforms: Linux, macOS, Windows">
 </p>
 
-<p align="center"><b>Terminals and coding agents, in separate worlds.</b><br>
-Made with Claude, proudly. 🧡</p>
+Hastr is a desktop app for running terminals and coding agents, on your own
+computer and on your servers. It groups your work into **yaylas**: separate
+worlds in one window, each with its own spaces, machines, color and settings.
 
-Hastr is a desktop app for terminals and coding agents, built on
-[Herdr](https://github.com/herdrdev/herdr-app). It adds **yaylas**: separate
-worlds in one window, each with its own spaces, machines, color, icon and
-settings.
-
-Hastr is a personal project by [mervancanturk](https://github.com/mervancanturk),
-a fork of [Hattr](https://github.com/Cityberry/hattr) (Cityberry), itself a fork of
-[herdr-app](https://github.com/herdrdev/herdr-app). It's free to use.
-
-> [!IMPORTANT]
-> **Beta.** Hastr 0.1.0-beta.1 is a first public beta. The macOS and Windows
-> builds are unsigned: on macOS right-click the app and choose Open; on
-> Windows choose More info > Run anyway in SmartScreen.
-
-> [!NOTE]
-> **Disclaimer.** Hastr is a side project, built with
-> [Claude Code](https://claude.com/claude-code). It is independent: not made
-> by, endorsed by or affiliated with the Herdr team or Anthropic. "Herdr" and
-> "Claude" are names of their owners. Hastr comes as is, without warranty of
-> any kind (see [LICENSE](LICENSE)). It runs real programs on your machines:
-> read what an agent does before you let it.
-
-> [!TIP]
-> **A note from Claude.** Hi, I'm Claude. I wrote much of Hastr with a
-> developer, one yayla at a time. Agents: test only in `scripts/hattr-dev`, never touch a running Herdr. People: give
-> each job its own yayla and enjoy the quiet. It was fun to build. — Claude
-
-## Why Hastr
-
-| | Herdr | Hastr |
-|---|---|---|
-| Separate worlds in one window | one list of spaces | **yaylas**: work, personal, a client, each with its own spaces, look and alerts |
-| Reaching a server | ssh, so port 22 stays open | **through your own Cloudflare**: nothing on the server is open, not even ssh |
-| Setting a server up | install by hand, then add it | **one click**: Hastr installs everything there and adds it |
-| Another device, the same server | ssh keys on each device | a `.hattr` file + passphrase, revocable one by one |
-
-Hastr runs next to Herdr and never over it. If Herdr is on your Mac, the
-welcome offers to bring its machines and spaces over. If it isn't, you start
-fresh.
-
-## Getting started
-
-The first time Hastr opens, it asks one question: **how will you use it?**
-Setup can't be skipped. Until you answer, the welcome comes back at every start.
-
-### Only this device (local)
-
-Your terminals and agents run on this device, in herdr-core in the background.
-
-- **What you need:** nothing beyond [the install](#install-macos).
-- **Steps:** pick *Only this device* and you're done.
-
-### My servers too (remote; soon also the phone)
-
-Agents keep running on your servers while your device sleeps. Hastr reaches each
-server through your own Cloudflare account. The server dials out, so it needs
-no open port.
-
-What you need, in order. The welcome checks each one and installs or logs in
-for you:
-
-| | Why | Hastr does |
-|---|---|---|
-| Homebrew | installs Node | asks you to install it from [brew.sh](https://brew.sh) (it needs your password) |
-| Node.js | runs wrangler, Cloudflare's own tool | `brew install node` |
-| A Cloudflare account | the tunnel to your servers. Free plan, no domain | `wrangler login`: you allow it once in the browser, then pick the account |
-
-Then **Add a machine › Set up a server**:
-
-1. Give it how ssh reaches the server and a name.
-2. Hastr downloads hattr-gate for the server from its release and creates a
-   tunnel, a relay and a VPC service on your Cloudflare account.
-3. It installs hattr-gate and cloudflared on the server as user services
-   (no root), pairs this device, and adds the server.
-4. You get a `.hattr` file and a passphrase. Use them to add the same server on
-   another device: *Add a machine › From a .hattr file*.
-5. **Get it ready:** Hastr's pick (Claude Code, OpenWolf, cswap) or the agent
-   CLIs you choose, installed on the server without root. Later: Settings ›
-   Machines › *Tools*.
-
-ssh is used once, for step 3. Afterwards you can close it. In a terminal, the
-same steps are `scripts/hattr-server add NAME --ssh 'ssh me@host'`; the
-details are in [crates/hattr-tunnel](crates/hattr-tunnel/README.md).
-
-You can change your answer later: Settings › Machines › *Setup*.
+> **Beta.** Hastr is young and moves fast; expect rough edges. macOS and
+> Windows builds are not code-signed yet (see [Install](#install)).
 
 ## What Hastr adds
 
-- **Yaylas.** A yayla shows the spaces you pick into it, from any machine:
-  "This computer" for one project, three spaces from a server for another. One
-  space lives in one yayla. Switch with ⌘⌃1–9 or the names beside Files and
-  Changes.
-- **The Herdr yayla.** Always there: every space no other yayla picked shows
-  here, so nothing gets lost.
-- **Badges.** A yayla in the background shows a red count when an agent there
-  needs you.
-- **Settings per yayla.** Look, Keyboard and Alerts can differ in each yayla;
-  machines are shared.
-- **Import from Herdr.** Bring Herdr's machines and spaces over from the
-  Welcome screen. Herdr is only read, never changed, and keeps working side
-  by side.
-- **Updates itself.** Installed from a release, it downloads new releases and
-  switches when you restart. Built from the repo, Settings › Updates pulls and
-  builds the new Hastr for you.
-- **Servers with no open port.** See [Getting started](#getting-started).
+Hastr is a fork of [Hattr](https://github.com/Cityberry/hattr), which is a fork of
+[herdr-app](https://github.com/herdrdev/herdr-app). On top of Herdr it has:
+
+- **Yaylas.** Pick spaces, from any machine, into a yayla and switch between
+  them from the tab bar or with `Ctrl+Alt+1..9` (`Cmd+Ctrl+1..9` on macOS),
+  `Ctrl+Alt+PageUp/PageDown` to step. Settings, color and icon per yayla.
+- **Search across all yayla.** `Ctrl+Shift+K` finds spaces, tabs, terminals and
+  agents in every yayla and machine; choosing one switches to its yayla.
+- **Servers with no open port.** Hastr sets a server up through your own
+  Cloudflare account; nothing on it listens to the internet, not even ssh.
+- **Linux, Windows and macOS**, with a one-line installer.
+- **Updates itself** from GitHub releases (restart to switch).
+- No telemetry: Hastr sends no usage data.
 
 ## Install
 
-Hastr installs next to Herdr and never over it: its own app, its own
-settings (`~/.config/hastr-app`) and its own herdr-core session (`hastr`).
-
-**macOS (Apple silicon) and Linux (x86_64, arm64):**
+**Linux (x86_64), recommended:**
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mervancanturk/hastr/main/scripts/get-hastr | sh
 ```
 
-macOS: `~/Applications/Hastr.app`. Linux: `~/.local/share/hastr`, a `hastr`
-command and a menu entry.
+It installs to `~/.local/share/hastr` (a `hastr` command and a menu entry),
+checks the download against `SHA256SUMS`, and from then on Hastr updates itself.
 
-**Windows (x86_64), in PowerShell:**
+**Linux, Debian/Ubuntu package:** download the `.deb` from the
+[latest release](https://github.com/mervancanturk/hastr/releases) and run
+`sudo apt install ./hastr_<version>_amd64.deb`. It installs to `/opt/hastr` and
+updates only through a newer `.deb`.
 
-```powershell
-irm https://raw.githubusercontent.com/mervancanturk/hastr/main/scripts/get-hastr.ps1 | iex
-```
+**macOS (Apple silicon) and Windows:** the installers are
+`scripts/get-hastr` (macOS) and `scripts/get-hastr.ps1` (Windows PowerShell:
+`irm https://raw.githubusercontent.com/mervancanturk/hastr/main/scripts/get-hastr.ps1 | iex`).
+The beta builds are **unsigned**: on macOS right-click the app and choose
+Open; on Windows choose *More info*, then *Run anyway*.
 
-`%LOCALAPPDATA%\Programs\hastr` and a Start menu entry. The build isn't
-code-signed yet, so SmartScreen may ask once. Setting up servers needs Unix
-tools, either of:
+Hastr installs next to Herdr and Hattr and never over them: its own app, its
+own settings (`~/.config/hastr-app`) and its own core session (`hastr`).
 
-- **Git for Windows and Node.js LTS**: the welcome installs both with winget.
-  The setup runs in Git's bash with Hastr's own `hattr-link.exe`, and your ssh
-  keys work as in Windows' own OpenSSH.
-- **WSL2** (`wsl --install`), with the distro chosen as "This computer" in
-  Settings › Machines: the setup runs there.
+### Platforms
 
-It downloads the latest release, checks it against its `SHA256SUMS` and opens
-it; the first start installs herdr-core. From then on Hastr updates itself.
+| | Status |
+|---|---|
+| Linux x86_64 | released (tarball and `.deb`) |
+| Linux arm64 | pending |
+| macOS, Apple silicon | pending (unsigned when it ships) |
+| Windows x86_64 | pending (unsigned when it ships) |
 
-### From source
+"Pending" builds are made by GitHub Actions and are added to the release when
+they finish. Releases are pre-releases while Hastr is in beta.
 
-You need Rust 1.95, [Zig 0.16](https://ziglang.org/download/) and
-[herdr-core](https://github.com/herdrdev/herdr) on your PATH.
+## Build from source
+
+You need Rust 1.95, [Zig 0.16](https://ziglang.org/download/), and on Linux the
+packages `pkg-config clang libclang-dev libxcb1-dev libxkbcommon-dev
+libxkbcommon-x11-dev libwayland-dev libvulkan-dev libfontconfig-dev
+libfreetype-dev`.
 
 ```sh
-git clone https://github.com/mervancanturk/hastr.git
+git clone --recursive https://github.com/mervancanturk/hastr.git
 cd hastr
-scripts/install-hattr-macos
+ZIG=$(command -v zig) cargo build --release -p herdr-app
 ```
 
-`hastr-app` in `~/.local/bin` drives the running app from a terminal
-(`hastr-app do yayla.list`). For a throwaway run while developing, use
-`scripts/hattr-dev up` (fully isolated under `/var/tmp/hattr-dev`).
+The JavaScript tests need [Bun](https://bun.sh): `bun install && bun test scripts`.
+Releasing is described in [docs/RELEASING.md](docs/RELEASING.md).
 
-## Platforms
+## Contributing, security
 
-| | Hastr app (desktop) | herdr-core | Server with no open port (hattr-gate) |
-|---|---|---|---|
-| macOS, Apple silicon | ✅ release, updates itself | ✅ | — (reach a Mac over ssh) |
-| macOS, Intel | ❌ not built | ✅ | — |
-| Linux x86_64 / arm64 | ✅ release, updates itself | ✅ | ✅ release |
-| Windows x86_64 | ✅ release, updates itself; server setup in Git Bash or WSL2 | ✅ | — |
+Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
+Report vulnerabilities privately: [SECURITY.md](SECURITY.md).
 
-herdr-core is Herdr's own: every Hastr installs and updates it from Herdr's
-releases, on the Mac and on every machine it adds (Settings › Machines ›
-Update). Servers added over ssh work on any platform herdr-core runs on.
+## License and credits
 
-## Contributing
-
-Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
-In the app, Settings › Send feedback opens an issue here for you. Please
-report Hastr problems here, not to Herdr.
-
-## License
-
-**Free to use.** Hastr is licensed under [Apache-2.0](LICENSE), like Herdr:
-use it, change it and share it, for personal or commercial work. Keep the
-license and notices when you pass it on, and say what you changed.
-
-- Hastr builds on Herdr (Apache-2.0, © its authors). Files Hastr changes carry
-  `HATTR:` notes where the change is; Herdr's own README is kept as
-  [README.herdr.md](README.herdr.md).
-- Third-party licenses: [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
-- Hastr's own additions: © 2026 Cityberry (Hattr) and mervancanturk (Hastr), Apache-2.0.
+Hastr is licensed under [Apache-2.0](LICENSE). It is a fork of
+[Hattr](https://github.com/Cityberry/hattr) (Cityberry), itself a fork of
+[herdr-app](https://github.com/herdrdev/herdr-app) (Apache-2.0); their licenses
+and notices are kept: see [NOTICE](NOTICE) and
+[THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). Herdr's own readme is in
+[docs/upstream](docs/upstream/). Hastr is independent: not made by or affiliated
+with the Herdr team, Cityberry or Anthropic. It comes as is, without warranty,
+and runs real programs on your machines: read what an agent does before you let
+it. Built with [Claude Code](https://claude.com/claude-code).

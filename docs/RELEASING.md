@@ -5,7 +5,7 @@ runners, only from a pushed `hastr-v<version>` tag or a manual run by the
 owner. Never a pull request.
 
 1. Bump `HATTR_VERSION` and the constant in `src/update_notes.rs`, add the
-   section to `HATTR_CHANGELOG.md`. Commit, push `main`.
+   section to `CHANGELOG.md`. Commit, push `main`.
 2. `git tag hastr-v<version> && git push origin hastr-v<version>`.
 3. Watch: `gh run watch` / `gh run view`. The release is a PRE-release and is
    published as soon as Linux x86_64 and the gate are done; macOS, Linux arm

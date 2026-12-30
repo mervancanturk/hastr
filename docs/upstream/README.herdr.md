@@ -33,7 +33,7 @@ irm https://releases.herdr.dev/app/install.ps1 | iex
 
 Herdr appears in the Start menu. The installer adds `%LOCALAPPDATA%\Programs\herdr-app` to your user PATH. Open a new terminal to pick it up.
 
-The shell and PowerShell installers download and run code. Read the [shell installer](distribution/install.sh) or [PowerShell installer](distribution/install.ps1) first if you prefer.
+The shell and PowerShell installers download and run code. Read the [shell installer](../../distribution/install.sh) or [PowerShell installer](../../distribution/install.ps1) first if you prefer.
 They also install [herdr-core](https://github.com/herdrdev/herdr-core) if it is missing.
 The app can help install or update a core it cannot use.
 
@@ -84,13 +84,13 @@ Duplicate a shipped layout or mod before changing its structure or code. Your co
 Save a personal layout, mod or key file and the window reloads it.
 A broken edit keeps the last good version and reports the error.
 
-Ctrl+Shift+P shows every command and its key (Cmd+Shift+P on macOS). Change any key in `keys.json`; see [the keys section](defaults/AGENTS.md#keys-keysjson) of the mod guide for the format, including JSON objects for named, typed command arguments.
+Ctrl+Shift+P shows every command and its key (Cmd+Shift+P on macOS). Change any key in `keys.json`; see [the keys section](../../defaults/AGENTS.md#keys-keysjson) of the mod guide for the format, including JSON objects for named, typed command arguments.
 
 On macOS, Cmd+A selects the terminal's whole screen and scrollback, ready for Cmd+C.
 In vim and other alternate-screen apps, it selects only that screen.
 Linux and Windows keep Ctrl+A for the shell; bind `terminal.select_all` in `keys.json` if desired.
 
-[Layouts and mods](docs/mods.md) · [Commands](docs/commands.md)
+[Layouts and mods](../mods.md) · [Commands](../commands.md)
 
 ## Updates and privacy
 
@@ -101,7 +101,7 @@ What's New opens after select updates and is available from the command palette.
 Builds from source do not update themselves.
 
 Usage telemetry is on by default in releases. Turn it off in Settings → Privacy.
-Mods are trusted code, not sandboxed extensions. Read [security and privacy](docs/security.md) before installing someone else's mod.
+Mods are trusted code, not sandboxed extensions. Read [security and privacy](../security.md) before installing someone else's mod.
 
 ## For agents
 
@@ -119,11 +119,11 @@ herdr-app commands
 ```
 
 The first two inspect the open window. The command list also works without one.
-See the [command reference](docs/commands.md) for arguments.
+See the [command reference](../commands.md) for arguments.
 
 ## Build from source
 
-For bugs, mod API requests and code contributions, see [Contributing](CONTRIBUTING.md).
+For bugs, mod API requests and code contributions, see [Contributing](CONTRIBUTING.herdr.md).
 
 Clone this repo with its submodules. Use Rust 1.95.0 and Zig 0.16.0, the versions used in [CI](.github/workflows/ci.yml).
 Linux needs the development packages listed in that workflow.
