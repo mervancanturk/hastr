@@ -5,6 +5,7 @@ mod alert;
 mod badge;
 mod bench;
 mod commands;
+mod dropzone;
 mod control;
 mod core_bin;
 mod files;

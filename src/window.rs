@@ -3818,7 +3818,7 @@ impl AppWindow {
             if !args.is_object() { args = json!({}); }
             args["machine"] = json!(machine);
         }
-        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "space.yayla" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "pane.split" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.keep" | "terminal.park") {
+        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "space.yayla" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "pane.split" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "tab.merge" | "pane.pop" | "terminal.keep" | "terminal.park") {
             let node = ["id", "space", "pane"].into_iter().find_map(|k| Self::arg(&args, k));
             let target = node.and_then(|id| self.model.space(id).or_else(|| self.model.space_of(id))).or_else(|| self.model.active_space());
             let machine = if name == "space.new" { Self::arg(&args, "machine") }
@@ -4299,6 +4299,29 @@ impl AppWindow {
                 };
                 if let Err(e) = r {
                     return self.fail(e);
+                }
+            }
+            // HATTR: a tab becomes a split of another tab (drag a tab onto a view), and back.
+            "tab.merge" => {
+                let Some(id) = Self::owned(a, "id").or(active_ctx) else { return self.fail("no tab to merge") };
+                let Some(into) = Self::owned(a, "into") else { return self.fail("tab.merge needs into (a pane of the tab it joins)") };
+                let edge = match Self::arg(a, "edge").unwrap_or("right") {
+                    "right" => crate::layout::Edge::Right,
+                    "bottom" | "down" => crate::layout::Edge::Bottom,
+                    "left" => crate::layout::Edge::Left,
+                    "top" | "up" => crate::layout::Edge::Top,
+                    other => return self.fail(format!("tab.merge edge is right, bottom, left or top, not {other:?}")),
+                };
+                match self.model.merge_tab(&id, &into, edge) {
+                    Ok(tab) => self.answer(Ok(json!({ "tab": tab }))),
+                    Err(e) => return self.fail(e),
+                }
+            }
+            "pane.pop" => {
+                let Some(pane) = Self::owned(a, "pane").or_else(|| self.model.focused_pane()) else { return self.fail("no pane to pop out") };
+                match self.model.pop_pane(&pane) {
+                    Ok(tab) => self.answer(Ok(json!({ "tab": tab }))),
+                    Err(e) => return self.fail(e),
                 }
             }
             // ---- terminals
