@@ -167,6 +167,19 @@ pub fn set_core(version: Option<String>, managed: Option<String>) {
 /// updates itself; a build from the repo updates with git (Settings › Updates).
 fn checks_app() -> Option<PathBuf> {
     root().filter(|_| option_env!("HATTR_RELEASE").is_some() || std::env::var_os("HATTR_RELEASES_URL").is_some())
+        // A .deb's /opt/hastr is root's: it can't swap itself (a newer .deb or get-hastr updates it).
+        .filter(|root| writable_beside(root))
+}
+
+/// The update stages `<root>.new` next to the app: the parent must be ours.
+fn writable_beside(root: &Path) -> bool {
+    root.parent().and_then(|dir| std::fs::metadata(dir).ok()).is_some_and(|m| !m.permissions().readonly())
+        && root.parent().is_some_and(|dir| {
+            let probe = dir.join(format!(".hastr-write-{}", std::process::id()));
+            let ok = std::fs::File::create(&probe).is_ok();
+            let _ = std::fs::remove_file(&probe);
+            ok
+        })
 }
 
 /// Every Hastr looks for a newer herdr-core: it updates from Herdr's releases
@@ -1032,6 +1045,17 @@ mod tests {
         assert_eq!(pick_release(&list).as_deref(), Some("https://github.com/mervancanturk/hastr/releases/download/hastr-v0.1.0-beta.10"));
         assert_eq!(pick_release("[]"), None);
         assert_eq!(pick_release("not json"), None);
+    }
+
+    /// Against the real GitHub API: `cargo test -- --ignored live_release`.
+    #[test]
+    #[ignore]
+    fn live_release_is_found_and_its_asset_picked() {
+        let base = pick_release(&curl_text(RELEASES_API).unwrap()).expect("a hastr release");
+        let manifest: serde_json::Value = serde_json::from_str(&curl_text(&format!("{base}/hattr-latest.json")).unwrap()).unwrap();
+        let (url, sha) = pick_asset(&manifest, "linux-x86_64").expect("linux-x86_64 asset");
+        println!("release {base}\nversion {}\nasset {url}\nsha256 {sha}", manifest["version"]);
+        assert!(url.starts_with(&base) && sha.len() == 64);
     }
 
     #[test]

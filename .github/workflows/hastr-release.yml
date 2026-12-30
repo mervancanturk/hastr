@@ -6,6 +6,7 @@
 # Release hastr-v<HATTR_VERSION>, a PRE-release while Hastr is in beta, with:
 #   Hastr-macos-aarch64.tar.gz     the app (ad hoc signed); scripts/get-hastr installs it
 #   Hastr-linux-{x86_64,aarch64}.tar.gz   the app for Linux (a folder)
+#   hastr_<version>_{amd64,arm64}.deb     the same as a Debian/Ubuntu package (scripts/package-deb)
 #   Hastr-windows-x86_64.tar.gz    the app for Windows (unsigned; its server tools run in WSL2 or Git for Windows' bash)
 #   hattr-gate-{x86_64,aarch64}-linux-musl   for servers; scripts/hattr-server downloads it
 #   SHA256SUMS
@@ -125,10 +126,15 @@ jobs:
           HATTR_RELEASE=1 HATTR_COMMIT=$(git rev-parse --short HEAD) cargo +"$RUST_TOOLCHAIN" build --release --locked -p herdr-app
           cargo +"$RUST_TOOLCHAIN" build --release --locked -p hattr-tunnel --bin hattr-link
           scripts/package-hattr
+      - name: Debian package
+        if: runner.os == 'Linux'
+        run: scripts/package-deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-${{ matrix.target }}
-          path: dist/Hastr-${{ matrix.target }}.tar.gz
+          path: |
+            dist/Hastr-${{ matrix.target }}.tar.gz
+            dist/hastr_*.deb
           if-no-files-found: error
 
   windows:
@@ -205,7 +211,7 @@ jobs:
           tag="hastr-v$version"
           cd out
           rm -f hattr-link
-          sha256sum Hastr-*.tar.gz hattr-gate-* > SHA256SUMS
+          sha256sum Hastr-*.tar.gz hastr_*.deb hattr-gate-* > SHA256SUMS
           cat SHA256SUMS
           # One entry per app build: what installed Hastrs download (src/update.rs target()).
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
@@ -222,5 +228,5 @@ jobs:
 
           $unsigned
 
-          Install: \`curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/get-hastr | sh\`"
+          Ubuntu/Debian: download the .deb and run \`sudo apt install ./hastr_*.deb\`. Or install: \`curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/get-hastr | sh\`"
           fi

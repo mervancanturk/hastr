@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# HATTR: packs the Linux app as a .deb, from what scripts/package-hattr built
+# (dist/hastr/): dist/hastr_<version>_<amd64|arm64>.deb
+#
+#   /opt/hastr/                         the app folder (as in the tarball)
+#   /usr/bin/hastr                      launcher: a user copy in ~/.local/share/hastr
+#                                       (get-hastr, which updates itself) wins over /opt/hastr
+#   /usr/share/applications/hastr.desktop, /usr/share/icons/.../hastr.svg
+# Nothing here touches Hattr or Herdr: its own folder, command, menu entry and
+# (at run time) ~/.config/hastr-app and core session `hastr`.
+# /opt is root's, so the app cannot swap itself there: a newer .deb, or
+# get-hastr (then the user copy takes over and updates itself), updates a deb install.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$(tr -d '[:space:]' < HATTR_VERSION)
+case $(uname -m) in x86_64) arch=amd64 ;; aarch64 | arm64) arch=arm64 ;; *) echo "package-deb: x86_64 or arm64" >&2; exit 1 ;; esac
+[[ -x dist/hastr/herdr-app ]] || { echo "package-deb: run scripts/package-hattr first (dist/hastr missing)" >&2; exit 1; }
+root=dist/deb-root
+rm -rf "$root"
+mkdir -p "$root/opt" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/scalable/apps" "$root/DEBIAN"
+cp -a dist/hastr "$root/opt/hastr"
+install -m 0644 assets/icons/hattr-icon.svg "$root/usr/share/icons/hicolor/scalable/apps/hastr.svg"
+cat > "$root/usr/bin/hastr" <<'LAUNCH'
+#!/bin/sh
+# A user copy (scripts/get-hastr) updates itself and wins over the packaged one.
+user="${HOME:-/nonexistent}/.local/share/hastr/herdr-app"
+[ -x "$user" ] && exec "$user" "$@"
+exec /opt/hastr/herdr-app "$@"
+LAUNCH
+chmod 0755 "$root/usr/bin/hastr"
+cat > "$root/usr/share/applications/hastr.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Hastr
+Comment=Terminals and coding agents, on this computer and your servers
+Exec=/usr/bin/hastr
+Icon=hastr
+Terminal=false
+Categories=Development;TerminalEmulator;
+StartupWMClass=hastr
+DESKTOP
+chmod -R go-w,a+rX "$root"
+size=$(du -sk "$root" | cut -f1)
+cat > "$root/DEBIAN/control" <<CONTROL
+Package: hastr
+Version: ${version/-/\~}
+Section: devel
+Priority: optional
+Architecture: $arch
+Maintainer: mervancanturk <mervancanturk@users.noreply.github.com>
+Installed-Size: $size
+Depends: libxkbcommon-x11-0, libfontconfig1, libfreetype6
+Recommends: libvulkan1, curl
+Homepage: https://github.com/mervancanturk/hastr
+Description: Hastr: terminals and coding agents in separate worlds
+ A fork of Hattr (Cityberry), itself a fork of herdr-app. Installs next to
+ Herdr and Hattr, never over them.
+CONTROL
+dpkg-deb --root-owner-group --build "$root" "dist/hastr_${version}_${arch}.deb" >/dev/null
+rm -rf "$root"
+echo "dist/hastr_${version}_${arch}.deb"
