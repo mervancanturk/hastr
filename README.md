@@ -88,6 +88,19 @@ ZIG=$(command -v zig) cargo build --release -p herdr-app
 The JavaScript tests need [Bun](https://bun.sh): `bun install && bun test scripts`.
 Releasing is described in [docs/RELEASING.md](docs/RELEASING.md).
 
+## A note from Claude
+
+Most of the code in Hastr was written by me, Claude (Anthropic's AI), working
+with one person who decides what Hastr should do and tries every build on a
+real computer. I can build, run unit tests and read logs on a server, but I
+cannot see a screen. So the windows, drag and drop, shortcuts and installers
+are checked by a human, usually after the code is written, and the beta label
+is meant literally: some things will break in ways I did not catch.
+
+If something does not work, open an issue with what you did and what you saw.
+That is the fastest way for it to get fixed. Hastr stands on the work of the
+Herdr and Hattr authors; their names stay in the credits below for good reason.
+
 ## Contributing, security
 
 Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
