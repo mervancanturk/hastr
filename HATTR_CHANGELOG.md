@@ -4,6 +4,9 @@ Hastr's own notes, shown in What's new. Format as Herdr's CHANGELOG.md:
 `## [version] - date`, `<!-- spotlight -->` to open the window once after an
 update, `- **Headline** detail`.
 
+## [0.1.0-beta.4] - unreleased
+- **Yayla shortcuts on Linux and Windows** Ctrl+Alt+1..9 shows a yayla, Ctrl+Alt+PageDown and Ctrl+Alt+PageUp go to the next and previous one (macOS keeps Cmd+Ctrl). A keys.json you never edited gets them automatically.
+
 ## [0.1.0-beta.3] - 2026-12-30
 - **First build from the release pipeline** Linux x86_64 (tarball and .deb) built on the maintainer's runner; the other platforms follow when their builds finish.
 

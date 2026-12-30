@@ -39,6 +39,7 @@ const SHIPPED_KEYS: &[&str] = &[
     include_str!("keys/shipped/v0.1.4-keys.json"),
     include_str!("keys/shipped/v0.1.5-keys.json"),
     include_str!("keys/shipped/v0.1.12-keys.json"),
+    include_str!("keys/shipped/v0.1.0-beta.3-keys.json"),
 ];
 #[cfg(any(target_os = "macos", test))]
 const SHIPPED_MACOS_KEYS: &[&str] = &[
@@ -515,6 +516,30 @@ mod tests {
             assert_eq!(crate::commands::shorthand(crate::commands::find(name).unwrap(), payload), json!({"name":value}));
         }
         assert_eq!(crate::commands::shorthand(crate::commands::find("tab.select").unwrap(), "3"), json!({"index":3}));
+    }
+
+    /// Every default binding names a known command (or a mod's, `send:` or `terminal`),
+    /// and a `name:N` shorthand fills the command's first argument.
+    #[test]
+    fn every_default_key_resolves_to_a_known_command() {
+        for keys in [include_str!("../defaults/keys.json"), include_str!("../defaults/keys.macos.json")] {
+            let sections: super::Sections = serde_json::from_str(keys).unwrap();
+            for (section, bindings) in &sections {
+                for (key, binding) in bindings {
+                    let super::Binding::String(action) = binding else { continue };
+                    let name = action.split_once(':').map_or(action.as_str(), |(n, _)| n);
+                    assert!(crate::commands::find(name).is_some() || super::valid_action(action),
+                        "{section}: {key} -> {action} is not a known command");
+                }
+            }
+        }
+        let keys: super::Sections = serde_json::from_str(include_str!("../defaults/keys.json")).unwrap();
+        let global = &keys["global"];
+        for (key, action) in [("ctrl-alt-pagedown", "yayla.next"), ("ctrl-alt-pageup", "yayla.prev"), ("ctrl-alt-3", "yayla.select:3")] {
+            assert!(matches!(&global[key], super::Binding::String(a) if a == action), "{key}");
+        }
+        let select = crate::commands::find("yayla.select").unwrap();
+        assert_eq!(crate::commands::shorthand(select, "3"), serde_json::json!({"index": 3}));
     }
 
     #[gpui::test]
