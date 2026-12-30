@@ -54,7 +54,7 @@ pub const COMMANDS: &[Command] = &[
     cmd("yayla.list", &[], "List the yaylas: id, index, name, short, color, icon, local, machines, spaces (how many), current, default."),
     cmd("yayla.import", &[], "Import machines and spaces from Herdr on this device: shows what it found and asks first; Herdr is only read."),
     cmd("yayla.pick", &[opt("id"), req("space"), req("picked")], "Pick a space (its id) into a yayla (default: the shown one), from any machine: it shows there and only there. picked false sends it back to where its machine puts it. Kept on this device."),
-    cmd("yayla.new", &[opt("name"), opt("color"), opt("icon"), opt("focus")], "Make a yayla (at most 10; name up to 10 characters; asks the person when no name). color #rrggbb (default: one no other yayla uses), icon lucide:<name> or an emoji. It is shown at once unless focus is false."),
+    cmd("yayla.new", &[opt("name"), opt("color"), opt("icon"), opt("local"), opt("machines"), opt("picked"), opt("take"), opt("focus")], "Make a yayla (at most 10; name up to 10 characters; asks the person when no name). color #rrggbb (default: one no other yayla uses), icon lucide:<name> or an emoji. It is shown at once unless focus is false."),
     cmd("yayla.select", &[opt("index"), opt("id")], "Show a yayla (by position, 1 = first, or id): only its spaces, agents and machines show."),
     cmd("yayla.next", &[], "Show the next yayla."),
     cmd("yayla.prev", &[], "Show the previous yayla."),
@@ -216,6 +216,14 @@ mod tests {
         assert_eq!(validate_args(close, &json!({"space": "X", "confirmed": true})),
             Err("space.close: unknown argument(s): space; valid arguments: id, confirmed".into()));
         assert!(validate_args(close, &json!({"id": "X", "confirmed": true})).is_ok());
+    }
+
+    #[test]
+    fn yayla_new_accepts_what_the_yayla_mod_and_import_send() {
+        let new = find("yayla.new").unwrap();
+        let args = json!({ "name": "A", "color": "#112233", "icon": "lucide:x", "local": true,
+            "machines": ["m"], "picked": ["s"], "take": ["m"], "focus": false });
+        assert_eq!(validate_args(new, &args), Ok(()));
     }
 
     #[test]

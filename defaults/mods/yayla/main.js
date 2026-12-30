@@ -7,7 +7,7 @@
 // The switcher itself is in the tab row (mods/sheet-tabs/yayla.js).
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { closeOverlay, hc, props, run, theme, yaylas, yaylaSpaces } from "herdr";
+import { closeOverlay, hc, notify, props, run, theme, yaylas, yaylaSpaces } from "herdr";
 import { Importer } from "./import.js";
 
 const MAX_NAME = 10;
@@ -160,13 +160,17 @@ export default class Yayla extends View {
     for (const sp of yaylaSpaces()) if (!this.chosen(sp.machine)) this.spaces.delete(sp.id);
     const p = props();
     closeOverlay(p.overlay);
-    if (this.id) {
-      run("yayla.edit", { id: this.id, name, color: this.color, icon: this.icon ?? null });
-      this.saveMachines(this.id);
-    } else {
-      // One command: a failed new yayla leaves nothing half-applied elsewhere.
-      run("yayla.new", { name, color: this.color, icon: this.icon, local: this.local,
-        machines: [...this.picked], picked: [...this.spaces] });
+    try {
+      if (this.id) {
+        run("yayla.edit", { id: this.id, name, color: this.color, icon: this.icon ?? null });
+        this.saveMachines(this.id);
+      } else {
+        // One command: a failed new yayla leaves nothing half-applied elsewhere.
+        run("yayla.new", { name, color: this.color, icon: this.icon, local: this.local,
+          machines: [...this.picked], picked: [...this.spaces] });
+      }
+    } catch (e) {
+      notify({ title: "Couldn't save the yayla", body: String(e?.message ?? e), level: "error" });
     }
   }
 

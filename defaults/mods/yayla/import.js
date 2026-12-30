@@ -9,7 +9,7 @@
 // nothing: Hastr reaches the same core on each machine and sees them.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { exec, hc, home, run, yaylas } from "herdr";
+import { exec, hc, home, notify, run, yaylas } from "herdr";
 
 const FROM = "default";
 const CLEAN = "env -u XDG_STATE_HOME -u HERDR_APP_HOME -u HERDR_APP_ID";
@@ -94,7 +94,8 @@ export class Importer {
       for (let i = 2; names.has(label.toLowerCase()); i++) label = cut(10 - String(i).length) + i;
       names.add(label.toLowerCase());
       count++;
-      run("yayla.new", { name: label, local: false, machines: [m.name], take: [m.name], focus: false });
+      try { run("yayla.new", { name: label, local: false, machines: [m.name], take: [m.name], focus: false }); }
+      catch (e) { notify({ title: "Couldn't make a yayla", body: String(e?.message ?? e), level: "error" }); continue; }
       this.log.push(`+ yayla ${label}`);
     }
   }
