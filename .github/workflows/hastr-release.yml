@@ -48,7 +48,7 @@ jobs:
   # hattr-gate for servers, and the Linux hattr-link Windows packs for WSL2.
   gate:
     if: github.event_name == 'push' || inputs.targets == 'all' || inputs.targets == 'windows'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, hastr-linux]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,14 +68,14 @@ jobs:
           version: ${{ env.ZIG_VERSION }}
       - name: Build hattr-gate
         run: |
-          cargo install cargo-zigbuild --locked
+          nice -n 10 cargo install cargo-zigbuild --locked
           mkdir -p out
           for arch in x86_64 aarch64; do
-            cargo +"$RUST_TOOLCHAIN" zigbuild --release --locked -p hattr-tunnel --bin hattr-gate --target "$arch-unknown-linux-musl"
+            nice -n 10 cargo +"$RUST_TOOLCHAIN" zigbuild --release --locked -p hattr-tunnel --bin hattr-gate --target "$arch-unknown-linux-musl"
             cp "target/$arch-unknown-linux-musl/release/hattr-gate" "out/hattr-gate-$arch-linux-musl"
           done
           # Windows Hastr's hattr-link: it runs inside WSL2.
-          cargo +"$RUST_TOOLCHAIN" zigbuild --release --locked -p hattr-tunnel --bin hattr-link --target x86_64-unknown-linux-musl
+          nice -n 10 cargo +"$RUST_TOOLCHAIN" zigbuild --release --locked -p hattr-tunnel --bin hattr-link --target x86_64-unknown-linux-musl
           mkdir -p link && cp target/x86_64-unknown-linux-musl/release/hattr-link link/
           file out/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -96,8 +96,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(
           inputs.targets == 'macos' && '[{"target":"macos-aarch64","runner":"macos-15"}]'
-          || inputs.targets == 'linux' && '[{"target":"linux-x86_64","runner":"ubuntu-22.04"},{"target":"linux-aarch64","runner":"ubuntu-22.04-arm"}]'
-          || '[{"target":"macos-aarch64","runner":"macos-15"},{"target":"linux-x86_64","runner":"ubuntu-22.04"},{"target":"linux-aarch64","runner":"ubuntu-22.04-arm"}]') }}
+          || inputs.targets == 'linux' && '[{"target":"linux-aarch64","runner":"ubuntu-22.04-arm"}]'
+          || '[{"target":"macos-aarch64","runner":"macos-15"},{"target":"linux-aarch64","runner":"ubuntu-22.04-arm"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -134,6 +134,43 @@ jobs:
           name: app-${{ matrix.target }}
           path: |
             dist/Hastr-${{ matrix.target }}.tar.gz
+            dist/hastr_*.deb
+          if-no-files-found: error
+
+  # Linux x86_64 on the owner's own runner (label hastr-linux): only tag pushes and
+  # the owner's manual runs reach this workflow, never a pull request.
+  app-linux-x86_64:
+    if: github.event_name == 'push' || inputs.targets == 'all' || inputs.targets == 'linux'
+    runs-on: [self-hosted, hastr-linux]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Unit tests
+        run: |
+          export ZIG=$(command -v zig)
+          nice -n 10 cargo +"$RUST_TOOLCHAIN" test --locked -p herdr-app --bin herdr-app -- update:: commands:: update_notes:: yayla::
+      - name: Build Hastr
+        run: |
+          [ -z "${HERDR_APP_RELEASE:-}" ] || { echo "HERDR_APP_RELEASE must never be set (telemetry)" >&2; exit 1; }
+          export ZIG=$(command -v zig)
+          HATTR_RELEASE=1 HATTR_COMMIT=$(git rev-parse --short HEAD) nice -n 10 cargo +"$RUST_TOOLCHAIN" build --release --locked -p herdr-app
+          nice -n 10 cargo +"$RUST_TOOLCHAIN" build --release --locked -p hattr-tunnel --bin hattr-link
+          scripts/package-hattr
+          scripts/package-deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-linux-x86_64
+          path: |
+            dist/Hastr-linux-x86_64.tar.gz
             dist/hastr_*.deb
           if-no-files-found: error
 
@@ -188,9 +225,31 @@ jobs:
           path: dist/Hastr-windows-x86_64.tar.gz
           if-no-files-found: error
 
+  # As soon as Linux x86_64 and the gate are done: the other platforms may never build.
   publish:
-    needs: [gate, app, windows]
-    if: github.event_name == 'push' || (inputs.publish && inputs.targets == 'all')
+    needs: [gate, app-linux-x86_64]
+    if: github.event_name == 'push' || (inputs.publish && (inputs.targets == 'all' || inputs.targets == 'linux'))
+    runs-on: [self-hosted, hastr-linux]
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish-release
+
+  # Adds the macOS, Linux arm and Windows builds to that release when they finish.
+  publish-others:
+    needs: [publish, app, windows]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && (needs.app.result == 'success' || needs.windows.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -206,27 +265,4 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(tr -d '[:space:]' < HATTR_VERSION)
-          tag="hastr-v$version"
-          cd out
-          rm -f hattr-link
-          sha256sum Hastr-*.tar.gz hastr_*.deb hattr-gate-* > SHA256SUMS
-          cat SHA256SUMS
-          # One entry per app build: what installed Hastrs download (src/update.rs target()).
-          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
-          awk -v base="$base" '$2 ~ /^Hastr-.*\.tar\.gz$/ { t = $2; sub(/^Hastr-/, "", t); sub(/\.tar\.gz$/, "", t); print t, base "/" $2, $1 }' SHA256SUMS \
-            | jq -R -s --arg v "$version" '{version: $v, targets: (split("\n") | map(select(length > 0) | split(" ") | {key: .[0], value: {url: .[1], sha256: .[2]}}) | from_entries)}' > hattr-latest.json
-          cat hattr-latest.json
-          notes=$(awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' ../HATTR_CHANGELOG.md)
-          unsigned="**Beta, unsigned builds.** macOS: right-click Hastr.app and choose Open (once). Windows: SmartScreen shows More info, then Run anyway. Linux: no signing needed."
-          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" * --clobber -R "$GITHUB_REPOSITORY"
-          else
-            gh release create "$tag" * -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-              --title "Hastr $version" --notes "${notes:-Hastr $version}
-
-          $unsigned
-
-          Ubuntu/Debian: download the .deb and run \`sudo apt install ./hastr_*.deb\`. Or install: \`curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/get-hastr | sh\`"
-          fi
+        run: scripts/publish-release

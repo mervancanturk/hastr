@@ -4,6 +4,9 @@ Hastr's own notes, shown in What's new. Format as Herdr's CHANGELOG.md:
 `## [version] - date`, `<!-- spotlight -->` to open the window once after an
 update, `- **Headline** detail`.
 
+## [0.1.0-beta.3] - 2026-12-30
+- **First build from the release pipeline** Linux x86_64 (tarball and .deb) built on the maintainer's runner; the other platforms follow when their builds finish.
+
 ## [0.1.0-beta.2] - 2026-12-30
 - **Hattr 0.7.2 base** Settings has Automatic, Notify only and Off for updates, with a separate Download step; a new Settings window; system notifications; faster terminal redraws; Herdr v0.1.21 fixes.
 
