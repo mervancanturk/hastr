@@ -6,7 +6,8 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { allAgents, allSpaces, panes, terminals, yaylas, run, hc, theme, settings, props, closeOverlay, openOverlay, shared, setShared } from "herdr";
+import { searchTabs, orderGroups, yaylaTag } from "./search.js";
+import { allSpaces, yaylas, run, hc, theme, settings, props, closeOverlay, openOverlay, shared, setShared } from "herdr";
 
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
@@ -42,48 +43,6 @@ function spaceAvatar(name) {
   return EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?");
 }
 
-// A row reads what the tab bar reads: clean() and label() are the tabs mod's.
-const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
-function label(tab, lead) {
-  const prog = lead?.program?.name;
-  const base = tab.named ? tab.name : prog ?? "Terminal";
-  if (!lead?.program?.agent) return base;
-  const live = clean(lead.title);
-  // clean() would strip a path's leading ~ or /: test the title with only its status glyph gone.
-  const path = /^[~/]|^[A-Za-z]:\\/.test((lead.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
-  const telling = live && live !== lead.terminal && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== lead.program.key;
-  return (tab.name === prog || !tab.named) && telling ? live : base;
-}
-
-// HATTR: the yayla that owns a space: the shown one when it shows it, else the first
-// that does, else Herdr (the default yayla takes every space nobody picked).
-function ownerOf(w, list) {
-  const mine = w.yaylas ?? [];
-  return list.find((y) => y.current && mine.includes(y.id)) ?? list.find((y) => mine.includes(y.id)) ?? list.find((y) => y.default) ?? null;
-}
-
-function by(items, key) {
-  const groups = new Map();
-  for (const item of items) {
-    const id = item[key];
-    if (!groups.has(id)) groups.set(id, []);
-    groups.get(id).push(item);
-  }
-  return groups;
-}
-
-function matches(words, visible, names) {
-  const text = visible.toLowerCase();
-  const hints = new Set();
-  for (const word of words) {
-    if (text.includes(word)) continue;
-    const match = names.find((s) => s?.toLowerCase().includes(word));
-    if (!match) return null;
-    hints.add(match);
-  }
-  return [...hints].join(" · ");
-}
-
 export default class Picker extends View {
   init(_props, cx) {
     this.filter = "";
@@ -116,63 +75,7 @@ export default class Picker extends View {
 
   rows() {
     const words = this.filter.toLowerCase().split(/\s+/).filter(Boolean);
-    const all = by(allAgents(), "tab");
-    const yl = yaylas();
-    const allPanes = panes();
-    const perTab = by(allPanes, "tab");
-    const live = terminals().filter((x) => x.state === "live");
-    const children = by(live, "parent");
-    const paned = new Set(allPanes.map((p) => p.terminal));
-    const terms = new Map(live.map((x) => [x.address, x]));
-    // Team counts include children with panes. Search leaves them to their own tabs.
-    function descendants(root, stopAtPane) {
-      if (!children.has(root)) return [];
-      const result = [];
-      const seen = new Set([root]);
-      for (const address of seen) {
-        for (const child of children.get(address) ?? []) {
-          if (seen.has(child.address) || (stopAtPane && paned.has(child.address))) continue;
-          seen.add(child.address);
-          result.push(child);
-        }
-      }
-      return result;
-    }
-    // HATTR: with a filter, every yayla's spaces are searched; without, the shown one's.
-    const groups = allSpaces().map((w) => {
-      const owner = ownerOf(w, yl);
-      const ctxs = [];
-      if (!words.length && owner && !owner.current) return { w, owner, ctxs };
-      for (const ctx of w.tabs) {
-        const mine = all.get(ctx.id) ?? [];
-        const own = perTab.get(ctx.id) ?? [];
-        const name = label(ctx, own.find((p) => p.program?.agent) ?? own[0]);
-        const who = mine.map((a) => a.program?.name ?? "agent").join(" · ");
-        let hint = "";
-        if (words.length) {
-          const names = [ctx.name];
-          for (const p of own) {
-            names.push(p.title, p.name);
-            const term = terms.get(p.terminal);
-            if (!term) continue;
-            names.push(term.title, term.name);
-            for (const child of descendants(term.address, true)) names.push(child.title, child.name);
-          }
-          hint = matches(words, [w.name, name, who, w.machine, owner?.name].join(" "), names);
-          if (hint === null) continue;
-        }
-        let team = 0;
-        for (const a of mine) team += descendants(a.address, false).length;
-        ctxs.push({ w, ctx, name, who, hint, team, owner });
-      }
-      return { w, owner, ctxs };
-    });
-    const busy = groups.filter((p) => p.w.status && p.ctxs.length);
-    const quiet = groups.filter((p) => !p.w.status && p.ctxs.length);
-    // The shown yayla's matches first, then each space needing you first (stable).
-    const here = (g) => (g.owner && !g.owner.current ? 1 : 0);
-    busy.sort((a, b) => here(a) - here(b) || (b.w.status === "blocked") - (a.w.status === "blocked"));
-    quiet.sort((a, b) => here(a) - here(b));
+    const { busy, quiet, ordered } = orderGroups(searchTabs(words));
     const out = [];
     const add = ({ w, owner, ctxs }, hidden) => {
       const rows = ctxs.filter((c) => Boolean(c.hint) === hidden);
@@ -180,8 +83,6 @@ export default class Picker extends View {
       if (out.at(-1)?.w !== w) out.push({ kind: "head", w, owner });
       for (const c of rows) out.push({ kind: "ctx", ...c });
     };
-    // Filtering: the shown yayla's spaces first, busy before quiet within each.
-    const ordered = [...busy, ...quiet].sort((a, b) => here(a) - here(b));
     if (words.length) {
       for (const group of ordered) add(group, false);
       for (const group of ordered) add(group, true);
@@ -213,12 +114,6 @@ export default class Picker extends View {
     }
     else if (r.kind === "new") run("tab.new");
     else if (r.kind === "space") run("space.new", { machine: r.machine ?? "" });
-  }
-
-  /** HATTR: the owning yayla, small: its color and short name. */
-  tag(t, y) {
-    return h_flex().flex_none().px(6).h(16).rounded(4).items_center().text_size(10).font_semibold()
-      .bg(`${y.color ?? t.dim}33`).text_color(y.color ?? t.dim).child(y.short || y.name);
   }
 
   glyph(t, st) {
@@ -270,7 +165,7 @@ export default class Picker extends View {
           .text_color(t.dim)
           .child(h_flex().size(18).rounded(5).bg(spaceColor(t, r.w)).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(r.w.name)))
           .child(r.w.name)
-          .when(Boolean(r.owner) && yaylas().length > 1, (el) => el.child(div().flex_1()).child(this.tag(t, r.owner)));
+          .when(Boolean(r.owner) && yaylas().length > 1, (el) => el.child(div().flex_1()).child(yaylaTag(t, r.owner)));
       }
       if (r.kind === "earlier") {
         return h_flex()
@@ -327,7 +222,7 @@ export default class Picker extends View {
         .when(r.ctx.status === "blocked", (el) => el.child(div().text_size(11).text_color(t.blocked).child("needs you")))
         .when(r.ctx.status === "done", (el) => el.child(div().text_size(11).text_color(t.done).child("finished")))
         .child(div().text_size(11).text_color(t.dim).child(r.who + (r.team ? `  +${r.team}` : "")))
-        .when(Boolean(r.owner) && !r.owner.current, (el) => el.child(this.tag(t, r.owner)));
+        .when(Boolean(r.owner) && !r.owner.current, (el) => el.child(yaylaTag(t, r.owner)));
     };
 
     return v_flex()

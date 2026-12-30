@@ -35,7 +35,8 @@ const values: Record<string, any> = {
   settings: () => ({ zoom: 1.2 }), props: () => ({}), shared: () => ({}),
   setShared() {}, closeOverlay() { closed++; }, openOverlay() {}, run(...args: unknown[]) { commands.push(args); }, hc() {},
 };
-const Picker = new Function(...Object.keys(values), source.replace(/^import .*;\n/gm, "").replace("export default class Picker", "return class Picker"))(...Object.values(values));
+const searchSource = (await readFile(new URL("../defaults/mods/picker/search.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
+const Picker = new Function(...Object.keys(values), searchSource + source.replace(/^import .*;\n/gm, "").replace("export default class Picker", "return class Picker"))(...Object.values(values));
 const cx = { notify() {}, stop_propagation() {}, timer: { after() {} }, focus_handle() {}, spawn() {} };
 function picker(machines = 12) {
   testSpaces = [];
@@ -390,4 +391,10 @@ test("picker tags other yayla's results with their short name", () => {
   const tree = search(view, "deploy");
   const text = JSON.stringify(tree, (_k, v) => (typeof v === "function" ? undefined : v));
   expect(text).toContain('"W"');
+});
+
+test("the picker and the palette share one copy of the cross-yayla search", async () => {
+  const a = await readFile(new URL("../defaults/mods/picker/search.js", import.meta.url), "utf8");
+  const b = await readFile(new URL("../defaults/frame/palette/search.js", import.meta.url), "utf8");
+  expect(b).toBe(a);
 });

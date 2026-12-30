@@ -7,6 +7,7 @@ update, `- **Headline** detail`.
 ## [0.1.0-beta.4] - unreleased
 - **Yayla shortcuts on Linux and Windows** Ctrl+Alt+1..9 shows a yayla, Ctrl+Alt+PageDown and Ctrl+Alt+PageUp go to the next and previous one (macOS keeps Cmd+Ctrl). A keys.json you never edited gets them automatically.
 - **Go to… searches every yayla** Type in the picker (Ctrl+Shift+K) and it finds spaces, tabs, terminals and agents in all yaylas and machines, not only the shown one. Each result carries its yayla's tag, the shown yayla's matches come first, and choosing one switches to that yayla and the tab. With nothing typed it still lists only the shown yayla.
+- **The command palette finds tabs too** Type in Ctrl+Shift+P and it also lists tabs, spaces and yaylas from every yayla (with the yayla's tag); choosing one switches to its yayla. Commands rank as before.
 - **New tab in a deleted folder** A new tab or space whose folder is gone now starts in your home folder instead of failing with "cannot start /bin/bash: No such file or directory"; a really missing shell says so and names the folder.
 
 ## [0.1.0-beta.3] - 2026-12-30

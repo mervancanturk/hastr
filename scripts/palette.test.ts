@@ -24,6 +24,9 @@ let platform = "linux";
 const icons: string[] = [];
 let dark = true;
 const home = "/home/app";
+let spacesNow: any[] = [];
+let yaylasNow: any[] = [];
+const ran: unknown[][] = [];
 let disk: Record<string, string> = {};
 const shipped = [["graphite", false], ["ink", false], ["moss", false], ["paper", true], ["atom-one-dark", false], ["mine-light", true], ["win98", true]];
 const values = {
@@ -38,6 +41,9 @@ const values = {
   ], layouts: () => ["main", "win98"], shared: () => "main",
   themes: () => shipped.map(([name, light]) => ({ name, light })), settings: () => ({ dark }),
   appHome: () => home,
+  allSpaces: () => spacesNow, allAgents: () => [], panes: () => [], terminals: () => [], yaylas: () => yaylasNow,
+  InputState: { new: () => ({ on() {}, focus() {}, value: () => "" }) },
+  run: (...args: unknown[]) => { ran.push(args); }, closeOverlay: () => {}, props: () => ({}),
   readdir: async (path: string) => {
     if (path !== `${home}/mods`) throw new Error("no such folder");
     return [...new Set(Object.keys(disk).map((k) => k.split("/")[4]))];
@@ -51,7 +57,8 @@ const values = {
     return disk[path];
   },
 };
-const body = source
+const searchSource = (await readFile(new URL("../defaults/frame/palette/search.js", import.meta.url), "utf8")).replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
+const body = searchSource + source
   .replace(/^import .*;\n/gm, "")
   .replace("export default class Palette", "class Palette")
   .replace("export async function modPalettes", "async function modPalettes");
@@ -261,4 +268,37 @@ test("the palette deduplicates equivalent arguments and shows the binding for th
     { section: "global", keys: "f6", action: "layout.resize:left" },
     { section: "global", keys: "f7", action: '{"args":{"px":250,"id":"left"},"command":"layout.resize"}' },
   ])).toBe("f7");
+});
+
+test("typing searches tabs and yaylas of every yayla; choosing one shows its yayla first", () => {
+  const herdr = { id: "h", name: "Herdr", short: "H", current: true, default: true };
+  const work = { id: "w", name: "Work", short: "W", current: false, default: false };
+  yaylasNow = [herdr, work];
+  const tab = (id: string, name: string) => ({ id, name, named: true, active: false, status: "idle" });
+  spacesNow = [
+    { id: "s1", name: "alpha", machine: null, status: "", active: true, yaylas: ["h"], tabs: [tab("t1", "billing here")] },
+    { id: "s2", name: "beta", machine: "box", status: "", active: false, yaylas: ["w"], tabs: [tab("t2", "billing there")] },
+  ];
+  (globalThis as any).localStorage ??= { getItem: () => null, setItem() {} };
+  const view: any = new Palette();
+  view.init({}, { timer: { after() {} }, focus_handle() {}, spawn() {} });
+  view.query = "billing";
+  const rows = view.rows();
+  const found = rows.filter((r: any) => r.e.name === "tab.select").map((r: any) => r.e.args.id);
+  expect(found).toEqual(["t1", "t2"]);
+  // Nothing typed: no tabs in the list.
+  view.query = "";
+  expect(view.rows().some((r: any) => r.e.name === "tab.select")).toBe(false);
+  // A yayla's name finds it, and its tabs.
+  view.query = "work";
+  const byName = view.rows();
+  expect(byName.some((r: any) => r.e.name === "yayla.select" && r.e.args.id === "w")).toBe(true);
+  expect(byName.some((r: any) => r.e.args?.id === "t2")).toBe(true);
+  ran.length = 0;
+  view.query = "billing";
+  view.go(view.rows().find((r: any) => r.e.args?.id === "t2").e);
+  expect(ran).toEqual([["yayla.select", { id: "w" }], ["tab.select", { id: "t2" }]]);
+  ran.length = 0;
+  view.go(view.rows().find((r: any) => r.e.args?.id === "t1").e);
+  expect(ran).toEqual([["tab.select", { id: "t1" }]]);
 });

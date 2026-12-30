@@ -9,7 +9,8 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exists, readdir, readFile } from "fs/promises";
-import { appHome, commands, layouts, keys, run, theme, themes, settings, props, closeOverlay, openOverlay, shared, window as win } from "herdr";
+import { searchTabs, orderGroups, yaylaTag } from "./search.js";
+import { appHome, yaylas, commands, layouts, keys, run, theme, themes, settings, props, closeOverlay, openOverlay, shared, window as win } from "herdr";
 
 // The list keeps one height while you move: rows and group titles have fixed
 // heights, and the window shows as many as fit in LIST_H.
@@ -317,6 +318,8 @@ export default class Palette extends View {
     this.recent = [e.id, ...this.recent.filter((r) => r !== e.id)].slice(0, 20);
     localStorage.setItem("recent", JSON.stringify(this.recent));
     this.close();
+    // HATTR: a tab or yayla of another yayla: show that yayla first.
+    if (e.owner && !e.owner.current) run("yayla.select", { id: e.owner.id });
     if (e.name === "mod.clone" && !e.args.name) {
       openOverlay({ mod: "prompt", kind: "dialog", width: 380, props: {
         title: "Duplicate mod", hint: "Mod to copy; creates <name>-copy",
@@ -338,15 +341,33 @@ export default class Palette extends View {
       return [...recent.map((e) => ({ e, head: "Recent" })), ...[...rest, ...others].map((e) => ({ e, head: e.group }))];
     }
     const rank = (e) => this.recent.indexOf(e.id);
-    return all
+    return [...all, ...this.everywhere()]
       .map((e) => {
         const title = fuzzy(q, e.title);
         const more = fuzzy(q, `${e.group} ${e.title} ${e.name} ${e.words}`);
-        const best = title ?? (more && { score: more.score - 4, hits: [] });
-        return best && { e, score: best.score, hits: best.hits };
+        const best = title ?? (more && { score: more.score - 4, hits: [] }) ?? (e.found && { score: -8, hits: [] });
+        // Another yayla's matches rank after the shown yayla's.
+        return best && { e, score: best.score - (e.owner && !e.owner.current ? 3 : 0), hits: best.hits };
       })
       .filter(Boolean)
       .sort((a, b) => b.score - a.score || (rank(a.e) < 0 ? 99 : rank(a.e)) - (rank(b.e) < 0 ? 99 : rank(b.e)));
+  }
+
+  // HATTR: tabs and yaylas that match, from every yayla: rows like commands.
+  everywhere() {
+    const words = this.query.toLowerCase().split(/\s+/).filter(Boolean);
+    const out = [];
+    for (const g of orderGroups(searchTabs(words)).ordered) {
+      for (const c of g.ctxs) {
+        const place = g.owner && yaylas().length > 1 ? ` · ${g.owner.name}` : "";
+        out.push({ id: `tab:${c.ctx.id}`, title: c.name, group: `${g.w.name}${place}`, name: "tab.select", args: { id: c.ctx.id }, words: "", owner: g.owner, found: true });
+      }
+    }
+    for (const y of yaylas()) {
+      if (y.current || !words.every((w) => y.name.toLowerCase().includes(w))) continue;
+      out.push({ id: `yayla:${y.id}`, title: `Show yayla ${y.name}`, group: "Yayla", name: "yayla.select", args: { id: y.id }, words: "", owner: null });
+    }
+    return out.slice(0, 40);
   }
 
   title(t, text, hits, on) {
@@ -423,6 +444,7 @@ export default class Palette extends View {
           .hover((s) => s.bg(t.hover))
           .on_click(() => this.go(r.e))
           .child(div().flex_1().min_w(0).child(this.title(t, r.e.title, r.hits, on)))
+          .when(Boolean(r.e.owner && !r.e.owner.current), (el) => el.child(yaylaTag(t, r.e.owner)))
           .when(Boolean(this.query), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(r.e.group)))
           .when(Boolean(k), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(formatShortcut(k, mac)))),
       );
