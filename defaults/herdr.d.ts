@@ -205,6 +205,13 @@ export interface YaylaSpace {
 /** Every space with the yaylas that show it. */
 export function yaylaSpaces(): YaylaSpace[];
 
+/** HATTR: every space of every yayla (`spaces()` is the shown yayla's), each with
+ *  `yaylas`: the ids of the yaylas that show it (none: its machine is off everywhere). */
+export function allSpaces(): (SpaceInfo & { yaylas: string[] })[];
+
+/** HATTR: the agents of every yayla (`agents()` lists the shown yayla's). */
+export function allAgents(): AgentInfo[];
+
 /** How a terminal shows, from the app's program table (programs.json): the agent's own
  *  report, else the program it runs. Draw `icon` with `svg(icon)` in a color when `tint`
  *  (a one-color glyph), else `image(icon)`. `tile` / `color`: a colored tile with the glyph

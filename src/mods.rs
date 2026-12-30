@@ -747,6 +747,9 @@ pub struct Snapshot {
     pub yaylas: Value,
     /// HATTR: every space with the yaylas that show it.
     pub yayla_spaces: Value,
+    /// HATTR: every space and agent, whichever yayla shows it.
+    pub all_spaces: Value,
+    pub all_agents: Value,
     pub machines: Value,
     pub agents: Value,
     /// Every pane: { pane, terminal, tab, title, cwd, branch, status, app, focused, zoomed }.
@@ -763,7 +766,7 @@ pub struct Snapshot {
 impl Default for Snapshot {
     /// Lists start empty, never null, so mods can map over them right away.
     fn default() -> Self {
-        Snapshot { layout: Value::Null, layout_options: json!({}), unavailable_layout_options: json!({}), spaces: json!([]), yaylas: json!([]), yayla_spaces: json!([]), machines: json!([]), agents: json!([]), panes: json!([]), program_backgrounds: HashMap::new(), terminals: json!([]), focused: Value::Null, floats: json!({}), window: Value::Null }
+        Snapshot { layout: Value::Null, layout_options: json!({}), unavailable_layout_options: json!({}), spaces: json!([]), yaylas: json!([]), yayla_spaces: json!([]), all_spaces: json!([]), all_agents: json!([]), machines: json!([]), agents: json!([]), panes: json!([]), program_backgrounds: HashMap::new(), terminals: json!([]), focused: Value::Null, floats: json!({}), window: Value::Null }
     }
 }
 
@@ -823,6 +826,14 @@ pub fn publish_yayla_spaces(v: Value) -> bool {
 pub fn publish_spaces(v: Value) -> bool {
     publish("spaces", |s| (std::mem::replace(&mut s.spaces, v.clone()), v))
 }
+pub fn publish_all_spaces(v: Value) -> bool {
+    publish("allSpaces", |s| (std::mem::replace(&mut s.all_spaces, v.clone()), v))
+}
+
+pub fn publish_all_agents(v: Value) -> bool {
+    publish("allAgents", |s| (std::mem::replace(&mut s.all_agents, v.clone()), v))
+}
+
 pub fn publish_agents(v: Value) -> bool {
     publish("agents", |s| (std::mem::replace(&mut s.agents, v.clone()), v))
 }
@@ -1578,6 +1589,8 @@ fn module(inst: Instance, copy: u64, project: Option<String>) -> HostModule {
         .function("yaylaSpaces", reader(reads.clone(), "yaylaSpaces", |s| &s.yayla_spaces))
         .function("machines", reader(reads.clone(), "machines", |s| &s.machines))
         .function("agents", reader(reads.clone(), "agents", |s| &s.agents))
+        .function("allSpaces", reader(reads.clone(), "allSpaces", |s| &s.all_spaces))
+        .function("allAgents", reader(reads.clone(), "allAgents", |s| &s.all_agents))
         .function("panes", reader(reads.clone(), "panes", |s| &s.panes))
         .function("setAgentOrder", |a| {
             AGENT_ORDER.with(|s| *s.borrow_mut() = strings(a.get(0)));

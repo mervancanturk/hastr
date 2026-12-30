@@ -254,7 +254,7 @@ fn fixture(populated: bool, props: Value, update: Value) -> BTreeMap<String, Val
         ("props".into(), props),
         ("checking".into(), json!(false)),
         ("machines".into(), json!([{ "name": null, "layout": "ready" }])),
-        ("spaces".into(), json!([])), ("yaylas".into(), json!([])), ("yaylaSpaces".into(), json!([])), ("agents".into(), json!([])), ("terminals".into(), json!([])), ("terminalRows".into(), Value::Null), ("panes".into(), json!([])), ("focused".into(), Value::Null),
+        ("spaces".into(), json!([])), ("yaylas".into(), json!([])), ("yaylaSpaces".into(), json!([])), ("allSpaces".into(), json!([])), ("allAgents".into(), json!([])), ("agents".into(), json!([])), ("terminals".into(), json!([])), ("terminalRows".into(), Value::Null), ("panes".into(), json!([])), ("focused".into(), Value::Null),
         ("layout".into(), serde_json::from_str(include_str!("../../defaults/layouts/main.json")).unwrap()),
         ("layoutOptions".into(), json!({})),
         ("layouts".into(), json!(crate::window::shipped_layouts())),
@@ -1977,9 +1977,12 @@ fn picker_scrolls_the_selection_into_view(cx: &mut TestAppContext) {
     let tabs: Vec<Value> = (1..=12)
         .map(|i| json!({"id":format!("tab{i}"),"index":i,"name":format!("Task {i}"),"active":i==1,"status":"done","panes":1,"zoomed":false,"settled":false,"settled_at":null,"changed_at":null,"working_since":null}))
         .collect();
-    values.insert("spaces".into(), json!([
-        {"id":"s1","index":1,"name":"Local","folder":"/fixture/project","machine":null,"branch":"main","active":true,"status":"working","tabs":tabs}
-    ]));
+    let spaces = json!([
+        {"id":"s1","index":1,"name":"Local","folder":"/fixture/project","machine":null,"branch":"main","active":true,"status":"working","tabs":tabs,"yaylas":[]}
+    ]);
+    // HATTR: the picker reads every yayla's spaces.
+    values.insert("allSpaces".into(), spaces.clone());
+    values.insert("spaces".into(), spaces);
     // Selecting the last row (with the arrows) must scroll it into the visible 320px.
     let tree = describe_with_values(cx, &staged, "mods/picker", values, Some("this.at = 999; cx.notify();")).unwrap();
     let top = tree.lines()

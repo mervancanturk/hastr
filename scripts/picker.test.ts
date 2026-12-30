@@ -26,11 +26,12 @@ let testSpaces: any[] = [];
 let testPanes: any[] = [];
 let testAgents: any[] = [];
 let testTerms: any[] = [];
+let testYaylas: any[] = [];
 let closed = 0;
 const values: Record<string, any> = {
   View: class {}, div: element, svg: element, v_flex: element, h_flex: element,
   Input: { new: element }, InputState: { new: () => ({ handlers: {} as Record<string, any>, on(name: string, handler: any) { this.handlers[name] = handler; }, focus() {} }) },
-  agents: () => testAgents, panes: () => testPanes, spaces: () => testSpaces, terminals: () => testTerms, theme: () => ({ hover: "hover" }),
+  allAgents: () => testAgents, panes: () => testPanes, allSpaces: () => testSpaces, yaylas: () => testYaylas, terminals: () => testTerms, theme: () => ({ hover: "hover" }),
   settings: () => ({ zoom: 1.2 }), props: () => ({}), shared: () => ({}),
   setShared() {}, closeOverlay() { closed++; }, openOverlay() {}, run(...args: unknown[]) { commands.push(args); }, hc() {},
 };
@@ -41,6 +42,7 @@ function picker(machines = 12) {
   testPanes = [];
   testAgents = [];
   testTerms = [];
+  testYaylas = [];
   closed = 0;
   const view = new Picker();
   view.init({}, cx);
@@ -314,4 +316,78 @@ test("visible matches beat earlier hidden matches within and across spaces", () 
   testSpaces[0].tabs[1].name = "Falcon docs";
   search(view, "falcon");
   expect(view.rows().filter((r: any) => r.kind === "ctx").map((r: any) => r.ctx.id)).toEqual(["b", "c", "a"]);
+});
+
+// HATTR: the picker searches every yayla, shows who owns a space, and switches to it.
+const yaylaList = () => [
+  { id: "home", name: "Home", short: "H", color: "#3f74d9", current: true, default: false },
+  { id: "work", name: "Work", short: "W", color: "#d9649a", current: false, default: false },
+  { id: "herdr", name: "Herdr", short: "He", color: null, current: false, default: true },
+];
+
+test("picker without a filter lists only the shown yayla; a filter searches all of them", () => {
+  const view = picker(0);
+  testYaylas = yaylaList();
+  testSpaces = [
+    { id: "a", name: "alpha", status: "working", yaylas: ["home"], tabs: [{ id: "a-tab", name: "deploy" }] },
+    { id: "b", name: "beta", status: "working", yaylas: ["work"], tabs: [{ id: "b-tab", name: "deploy" }] },
+  ];
+  let tree = view.render();
+  expect(find(tree, "pk-a-tab")).toBeDefined();
+  expect(find(tree, "pk-b-tab")).toBeUndefined();
+  tree = search(view, "deploy");
+  expect(find(tree, "pk-a-tab")).toBeDefined();
+  expect(find(tree, "pk-b-tab")).toBeDefined();
+});
+
+test("picker ranks the shown yayla's matches first, even when the other one needs you", () => {
+  const view = picker(0);
+  testYaylas = yaylaList();
+  testSpaces = [
+    { id: "b", name: "beta", status: "blocked", yaylas: ["work"], tabs: [{ id: "b-tab", name: "deploy" }] },
+    { id: "a", name: "alpha", yaylas: ["home"], tabs: [{ id: "a-tab", name: "deploy" }] },
+  ];
+  search(view, "deploy");
+  const rows = view.rows().filter((r: any) => r.kind === "ctx").map((r: any) => r.ctx.id);
+  expect(rows).toEqual(["a-tab", "b-tab"]);
+});
+
+test("picker finds a tab by terminal name in another yayla and by the yayla's own name", () => {
+  const view = picker(0);
+  testYaylas = yaylaList();
+  testSpaces = [{ id: "b", name: "beta", yaylas: ["work"], tabs: [{ id: "b-tab", name: "shell" }] }];
+  testPanes = [{ tab: "b-tab", terminal: "t1", title: "", name: "" }];
+  testTerms = [{ address: "t1", state: "live", title: "journalctl -f", name: "" }];
+  expect(find(search(view, "journalctl"), "pk-b-tab")).toBeDefined();
+  expect(find(search(view, "work"), "pk-b-tab")).toBeDefined();
+});
+
+test("picker switches to the owning yayla before the tab; a space nobody shows is in Herdr", () => {
+  const view = picker(0);
+  testYaylas = yaylaList();
+  testSpaces = [
+    { id: "b", name: "beta", yaylas: ["work"], tabs: [{ id: "b-tab", name: "deploy" }] },
+    { id: "a", name: "alpha", yaylas: ["home"], tabs: [{ id: "a-tab", name: "deploy" }] },
+    { id: "o", name: "orphan", yaylas: [], tabs: [{ id: "o-tab", name: "deploy" }] },
+  ];
+  const go = (id: string) => {
+    commands.length = 0;
+    view.go(view.rows().find((r: any) => r.kind === "ctx" && r.ctx.id === id), cx);
+  };
+  search(view, "deploy");
+  go("b-tab");
+  expect(commands).toEqual([["yayla.select", { id: "work" }], ["tab.select", { id: "b-tab" }]]);
+  go("o-tab");
+  expect(commands).toEqual([["yayla.select", { id: "herdr" }], ["tab.select", { id: "o-tab" }]]);
+  go("a-tab");
+  expect(commands).toEqual([["tab.select", { id: "a-tab" }]]);
+});
+
+test("picker tags other yayla's results with their short name", () => {
+  const view = picker(0);
+  testYaylas = yaylaList();
+  testSpaces = [{ id: "b", name: "beta", yaylas: ["work"], tabs: [{ id: "b-tab", name: "deploy" }] }];
+  const tree = search(view, "deploy");
+  const text = JSON.stringify(tree, (_k, v) => (typeof v === "function" ? undefined : v));
+  expect(text).toContain('"W"');
 });
