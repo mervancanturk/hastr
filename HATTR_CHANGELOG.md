@@ -4,6 +4,9 @@ Hastr's own notes, shown in What's new. Format as Herdr's CHANGELOG.md:
 `## [version] - date`, `<!-- spotlight -->` to open the window once after an
 update, `- **Headline** detail`.
 
+## [0.1.0-beta.2] - 2026-12-30
+- **Hattr 0.7.2 base** Settings has Automatic, Notify only and Off for updates, with a separate Download step; a new Settings window; system notifications; faster terminal redraws; Herdr v0.1.21 fixes.
+
 ## [0.1.0-beta.1] - 2026-12-30
 <!-- spotlight -->
 - **Hastr, first public beta** Hastr is a fork of Hattr (Cityberry), itself a fork of herdr-app, now maintained as its own project with its own releases on GitHub (mervancanturk/hastr).
