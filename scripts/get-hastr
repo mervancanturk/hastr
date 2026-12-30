@@ -9,7 +9,13 @@
 # Checked against the release's SHA256SUMS, then opened. From then on Hastr
 # updates itself (Settings › Updates). An existing install stays unless HATTR_FORCE=1.
 set -eu
-releases=${HATTR_RELEASES_URL:-https://github.com/mervancanturk/hastr/releases/download/hastr-v0.1.0-beta.1}  # beta: latest/download skips pre-releases
+# GitHub's releases/latest skips pre-releases (every Hastr is a beta for now): the newest hastr-v* tag.
+if [ -z "${HATTR_RELEASES_URL:-}" ]; then
+  tag=$(curl -fsSL --max-time 30 "https://api.github.com/repos/mervancanturk/hastr/releases?per_page=30" 2>/dev/null \
+    | grep -o '"tag_name": *"hastr-v[^"]*"' | head -1 | sed 's/.*"\(hastr-v[^"]*\)"$/\1/')
+  HATTR_RELEASES_URL=https://github.com/mervancanturk/hastr/releases/download/${tag:-hastr-v0.1.0-beta.1}
+fi
+releases=$HATTR_RELEASES_URL
 
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) os=macos arch=aarch64 app="$HOME/Applications/Hastr.app" packed=Hastr.app ;;

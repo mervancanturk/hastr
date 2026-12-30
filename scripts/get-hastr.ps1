@@ -13,7 +13,17 @@ $ErrorActionPreference = "Stop"
 if ($env:OS -ne "Windows_NT") { throw "This installer is for Windows; on macOS and Linux use scripts/get-hastr." }
 if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") { throw "Hastr for Windows is x86_64 only for now." }
 
-$releases = if ($env:HATTR_RELEASES_URL) { $env:HATTR_RELEASES_URL } else { "https://github.com/mervancanturk/hastr/releases/download/hastr-v0.1.0-beta.1" }  # beta: latest/download skips pre-releases
+$releases = $env:HATTR_RELEASES_URL
+if (-not $releases) {
+    # GitHub's releases/latest skips pre-releases (every Hastr is a beta for now): the newest hastr-v* tag.
+    $tag = "hastr-v0.1.0-beta.1"
+    try {
+        $all = Invoke-RestMethod "https://api.github.com/repos/mervancanturk/hastr/releases?per_page=30"
+        $first = $all | Where-Object { $_.tag_name -like "hastr-v*" -and -not $_.draft } | Select-Object -First 1
+        if ($first) { $tag = $first.tag_name }
+    } catch {}
+    $releases = "https://github.com/mervancanturk/hastr/releases/download/$tag"
+}
 $app = Join-Path $env:LOCALAPPDATA "Programs\hastr"
 if ((Test-Path -LiteralPath $app) -and -not $env:HATTR_FORCE) {
     Write-Host "Hastr is already in ${app}: it updates itself (Settings > Updates)."

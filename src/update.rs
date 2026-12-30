@@ -78,10 +78,43 @@ fn releases() -> String {
     std::env::var("HERDR_RELEASES_URL").unwrap_or_else(|_| "https://releases.herdr.dev".into())
 }
 
-/// HATTR: where Hastr's own releases are: the latest GitHub release's files
-/// (hattr-latest.json, the app, hattr-gate). HATTR_RELEASES_URL points elsewhere (tests).
-fn hattr_releases() -> String {
-    std::env::var("HATTR_RELEASES_URL").unwrap_or_else(|_| "https://github.com/mervancanturk/hastr/releases/latest/download".into())
+const RELEASES_API: &str = "https://api.github.com/repos/mervancanturk/hastr/releases?per_page=30";
+
+/// HATTR: where Hastr's own releases are: the newest GitHub release's files
+/// (hattr-latest.json, the app, hattr-gate), pre-releases included: GitHub's
+/// `releases/latest` skips them and every Hastr is a beta for now.
+/// HATTR_RELEASES_URL points elsewhere (tests).
+fn hattr_releases() -> Result<String, String> {
+    if let Ok(url) = std::env::var("HATTR_RELEASES_URL") {
+        return Ok(url);
+    }
+    pick_release(&curl_text(RELEASES_API)?).ok_or_else(|| "no Hastr release found on GitHub".to_owned())
+}
+
+/// The download base of the newest `hastr-v<version>` release in GitHub's
+/// releases list (drafts skipped, pre-releases kept) that has a hattr-latest.json.
+pub(crate) fn pick_release(json: &str) -> Option<String> {
+    let list: serde_json::Value = serde_json::from_str(json).ok()?;
+    let mut best: Option<(String, String)> = None;
+    for release in list.as_array()? {
+        if release["draft"].as_bool() == Some(true) {
+            continue;
+        }
+        let Some(tag) = release["tag_name"].as_str() else { continue };
+        let Some(version) = tag.strip_prefix("hastr-v") else { continue };
+        let has_manifest = release["assets"].as_array().is_some_and(|a| a.iter().any(|a| a["name"].as_str() == Some("hattr-latest.json")));
+        if !has_manifest || best.as_ref().is_some_and(|(v, _)| !newer(version, v)) {
+            continue;
+        }
+        best = Some((version.to_owned(), tag.to_owned()));
+    }
+    best.map(|(_, tag)| format!("https://github.com/mervancanturk/hastr/releases/download/{tag}"))
+}
+
+/// This platform's `{url, sha256}` in the manifest.
+pub(crate) fn pick_asset(manifest: &serde_json::Value, target: &str) -> Option<(String, String)> {
+    let entry = &manifest["targets"][target];
+    Some((entry["url"].as_str()?.to_owned(), entry["sha256"].as_str()?.to_owned()))
 }
 
 /// The version downloaded and waiting for a restart.
@@ -332,7 +365,7 @@ pub fn update_core() {
 
 /// Downloads the latest release if it's newer. Ok(Some): a version is ready.
 fn check(root: &Path) -> Result<Option<String>, String> {
-    check_from(root, &hattr_releases())
+    check_from(root, &hattr_releases()?)
 }
 
 fn check_from(root: &Path, releases: &str) -> Result<Option<String>, String> {
@@ -348,10 +381,10 @@ fn check_from(root: &Path, releases: &str) -> Result<Option<String>, String> {
     if staged_version(root).as_deref() == Some(version) {
         return Ok(Some(version.to_owned()));
     }
-    let entry = &manifest["targets"][target()];
-    let (Some(url), Some(sha)) = (entry["url"].as_str(), entry["sha256"].as_str()) else {
+    let Some((url, sha)) = pick_asset(&manifest, &target()) else {
         return Ok(None);
     };
+    let (url, sha) = (url.as_str(), sha.as_str());
     tracing::info!("downloading Hastr {version}");
     let work = beside(root, ".download");
     let _ = std::fs::remove_dir_all(&work);
@@ -473,11 +506,17 @@ pub(crate) fn newer(a: &str, b: &str) -> bool {
     match ca.cmp(&cb) {
         std::cmp::Ordering::Equal => match (pa, pb) {
             (None, Some(_)) => true,
-            (Some(x), Some(y)) => x > y,
+            (Some(x), Some(y)) => pre_newer(x, y),
             _ => false,
         },
         o => o == std::cmp::Ordering::Greater,
     }
+}
+
+/// Semver pre-release order: dot-separated, numbers by value and before words.
+fn pre_newer(a: &str, b: &str) -> bool {
+    let key = |s: &str| s.split('.').map(|p| p.parse::<u64>().map_or((1, 0, p.to_owned()), |n| (0, n, String::new()))).collect::<Vec<_>>();
+    key(a) > key(b)
 }
 
 /// A receipt is published only after the archive and its executable were verified.
@@ -963,6 +1002,45 @@ mod tests {
         assert!(!newer("1.0.0-rc.1", "1.0.0"));
         assert!(!newer("0.1.0", "0.1.0"));
         assert!(!newer("0.0.9", "0.1.0"));
+    }
+
+    #[test]
+    fn hastr_betas_order_before_the_release() {
+        assert!(newer("0.1.0-beta.2", "0.1.0-beta.1"));
+        assert!(newer("0.1.0-beta.10", "0.1.0-beta.2"));
+        assert!(newer("0.1.0", "0.1.0-beta.2"));
+        assert!(newer("0.1.0-beta.1", "0.1.0-alpha.9"));
+        assert!(!newer("0.1.0-beta.1", "0.1.0-beta.2"));
+        assert!(!newer("0.1.0-beta.2", "0.1.0"));
+        assert!(!newer("0.1.0-beta.1", "0.1.0-beta.1"));
+    }
+
+    #[test]
+    fn the_newest_release_is_picked_pre_releases_included() {
+        let release = |tag: &str, draft: bool, manifest: bool| serde_json::json!({
+            "tag_name": tag, "draft": draft, "prerelease": true,
+            "assets": if manifest { vec![serde_json::json!({"name": "hattr-latest.json"})] } else { vec![] },
+        });
+        let list = serde_json::json!([
+            release("hastr-v0.1.0-beta.1", false, true),
+            release("hastr-v0.1.0-beta.10", false, true),
+            release("hastr-v0.1.0-beta.2", false, true),
+            release("hastr-v0.1.0", true, true),
+            release("hastr-v0.2.0-beta.1", false, false),
+            release("something-else", false, true),
+        ]).to_string();
+        assert_eq!(pick_release(&list).as_deref(), Some("https://github.com/mervancanturk/hastr/releases/download/hastr-v0.1.0-beta.10"));
+        assert_eq!(pick_release("[]"), None);
+        assert_eq!(pick_release("not json"), None);
+    }
+
+    #[test]
+    fn the_asset_for_this_platform_is_picked() {
+        let manifest = serde_json::json!({"version": "0.1.0-beta.2", "targets": {
+            "linux-x86_64": {"url": "https://x/Hastr-linux-x86_64.tar.gz", "sha256": "ab"},
+            "macos-aarch64": {"url": "https://x/Hastr-macos-aarch64.tar.gz", "sha256": "cd"}}});
+        assert_eq!(pick_asset(&manifest, "linux-x86_64"), Some(("https://x/Hastr-linux-x86_64.tar.gz".into(), "ab".into())));
+        assert_eq!(pick_asset(&manifest, "linux-aarch64"), None);
     }
 
     #[test]
