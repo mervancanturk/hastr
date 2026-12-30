@@ -57,17 +57,17 @@ pub struct Yayla {
     /// `lucide:<name>` (an icon shipped in mods/yayla/icons) or an emoji.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
-    /// Whether spaces on this Mac show.
+    /// Whether spaces on this device show.
     #[serde(default = "yes")]
     pub local: bool,
     /// Machines (`hc machine ls` names) whose spaces show.
     #[serde(default)]
     pub machines: BTreeSet<String>,
     /// Spaces picked one by one (ids), from any machine: they show here and
-    /// only here. Kept on this Mac, nothing is written to the machine.
+    /// only here. Kept on this device, nothing is written to the machine.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub picked: BTreeSet<String>,
-    /// From version 1: machines ("" = this Mac) whose spaces it showed
+    /// From version 1: machines ("" = this device) whose spaces it showed
     /// whole. Each one's spaces become picks the first time they are seen.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub claim: BTreeSet<String>,
@@ -148,7 +148,7 @@ pub struct Book {
     current: String,
     default: String,
     yaylas: Vec<Yayla>,
-    /// Machines this Mac has met. A new one joins the current yayla once;
+    /// Machines this device has met. A new one joins the current yayla once;
     /// one someone took out of every yayla stays out.
     #[serde(default)]
     seen: BTreeSet<String>,
@@ -353,7 +353,7 @@ impl Book {
         self.seen.len() != before
     }
 
-    /// Take a machine's spaces ("" = this Mac) as they load (see settle).
+    /// Take a machine's spaces ("" = this device) as they load (see settle).
     pub fn claim(&mut self, id: &str, machine: &str) -> Result<(), String> {
         self.get_mut(id)?.claim.insert(machine.to_owned());
         Ok(())
@@ -751,7 +751,7 @@ mod tests {
             }
         }
         let (l, x) = (space("l", None), space("x", Some("abox")));
-        // abox is offline: only this Mac's spaces settle.
+        // abox is offline: only this device's spaces settle.
         assert!(book.settle([&l]));
         assert_eq!(book.yayla_of(&l), ana.as_str());
         assert!(book.get(&a).unwrap().claim.contains("abox"));

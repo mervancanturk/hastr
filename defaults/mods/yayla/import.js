@@ -3,10 +3,10 @@
 //   machines      HC_SESSION=default hc machine ls --json
 //   local spaces  the "herdr-app" doc in that core (doc.get); names from a
 //                 running Herdr (`Herdr ls`), since the doc leaves most empty
-// Writes to Hattr only: the same machines in its core, the local spaces again
+// Writes to Hastr only: the same machines in its core, the local spaces again
 // (same folder, name, tabs, panes; running programs don't move), and with
 // "one yayla per machine" a yayla for each machine no yayla shows yet. Remote spaces need
-// nothing: Hattr reaches the same core on each machine and sees them.
+// nothing: Hastr reaches the same core on each machine and sees them.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, hc, home, run, yaylas } from "herdr";
@@ -49,7 +49,7 @@ export class Importer {
       const own = (await sh('printf %s "$HC_SESSION"')).stdout ?? "";
       if (!own || own === FROM) {
         this.state = "failed";
-        this.error = `This app runs on Herdr's core session (${own || "default"}): open Hattr from its app or \`hattr-app\`, then import.`;
+        this.error = `This app runs on Herdr's core session (${own || "default"}): open Hastr from its app or \`hattr-app\`, then import.`;
         this.notify();
         return;
       }
@@ -71,7 +71,7 @@ export class Importer {
         return { ...s, name, add: !here.has(JSON.stringify([s.folder ?? null, name])) };
       });
       this.state = this.machines.length || this.spaces.length ? "ready" : "failed";
-      if (this.state === "failed") this.error = "Found no Herdr on this Mac (no machines, no spaces).";
+      if (this.state === "failed") this.error = "Found no Herdr on this device (no machines, no spaces).";
     } catch (e) {
       this.state = "failed";
       this.error = String(e?.message ?? e);
@@ -150,7 +150,7 @@ export class Importer {
         .child("Herdr stays as it is: nothing is written to it. Remote spaces come by themselves (same core on each machine). Local spaces open again in their folders; programs running in them stay in Herdr."))
         .child(section("Machines"))
         .children(this.machines.map(m => row("server", m.name, m.add ? "add" : "already here", m.add)))
-        .child(section("Spaces on this Mac"))
+        .child(section("Spaces on this device"))
         .children(this.spaces.map(s => row("folder", s.name || s.folder, s.add ? "open again" : "already here", s.add)))
         .child(h_flex().id("yi-by-machine").pt(14).gap(8).items_center().cursor_pointer()
           .on_click((_e, cx) => { this.byMachine = !this.byMachine; cx.notify(); })

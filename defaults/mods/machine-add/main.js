@@ -311,7 +311,7 @@ export default class MachineAdd extends View {
       .when(typeof st === "string" && st !== "adding", (el) => el.child(div().px(35).pb(6).child(this.message(t, target))))
       .when(Boolean(this.macs[target]), (el) => el.child(this.macCard(t, target)))
       .when(Boolean(this.gates[target]), (el) => el.child(div().px(35).pb(6).text_size(12).line_height("17px").text_color(t.muted)
-        .child("Hattr core: this server also runs a hattr-gate. Add it from its .hattr file instead and it needs no open port, ssh included.")))
+        .child("Hastr core: this server also runs a hattr-gate. Add it from its .hattr file instead and it needs no open port, ssh included.")))
       .when(machine?.keeps_running_after_logout === false, el => el.child(this.logoutCard(t, machine)));
   }
 
@@ -346,14 +346,14 @@ export default class MachineAdd extends View {
     };
     return h_flex().pt(12).gap(8)
       .child(tab("ssh", "Over ssh", "Herdr core: ssh stays open"))
-      .child(tab("file", "From a .hattr file", "Hattr core: no open port"))
-      .child(tab("server", "Set up a server", "Hattr core, from zero"));
+      .child(tab("file", "From a .hattr file", "Hastr core: no open port"))
+      .child(tab("server", "Set up a server", "Hastr core, from zero"));
   }
 
   sshBody(t, hosts) {
     return v_flex().w_full().min_h(0).flex_shrink(1)
       .child(div().pt(14).text_size(12.8).line_height("19px").text_color(t.muted)
-        .child("A VPS, a Mac mini, a box at home: Hattr reaches it over ssh, and agents there keep running while your laptop sleeps."))
+        .child("A VPS, a Mac mini, a box at home: Hastr reaches it over ssh, and agents there keep running while your laptop sleeps."))
       .child(div().pt(16).pb(6).text_size(11.5).font_medium().text_color(t.dim).child(hosts.length ? "From your ssh config" : "Your ssh config lists no hosts"))
       .child(
         v_flex()

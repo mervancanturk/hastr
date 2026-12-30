@@ -3,15 +3,15 @@ import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from "gpui
 import { theme, props, closeOverlay, feedbackPreview, feedbackPasteImage, feedbackPickImages, feedbackAttachImages, feedbackClearImages, sendFeedback, exec, updates } from "herdr";
 
 const MAX_SHOTS = 3;
-// Hattr: feedback opens a new issue in its public repo (nothing is sent from
+// Hastr: feedback opens a new issue in its public repo (nothing is sent from
 // here; the person reads it on GitHub first).
-const REPO = "Cityberry/hattr";
+const REPO = "mervancanturk/hastr";
 
 function issueUrl(message) {
   const h = updates().hattr ?? {};
   const text = message.trim();
   const title = text.split("\n")[0].slice(0, 80);
-  const about = `\n\n---\nHattr ${h.version ?? "?"}${h.commit ? ` (${h.commit})` : ""}`;
+  const about = `\n\n---\nHastr ${h.version ?? "?"}${h.commit ? ` (${h.commit})` : ""}`;
   let body = text;
   // Browsers take about 8 KB of address: shorten a long message.
   while (encodeURIComponent(body + about).length > 6500) body = body.slice(0, Math.floor(body.length * 0.9)) + "…";

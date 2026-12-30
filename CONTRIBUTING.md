@@ -1,9 +1,9 @@
-# Contributing to Hattr
+# Contributing to Hastr
 
-Hattr is Herdr with yaylas and more on top. Issues and pull requests are
+Hastr is Herdr with yaylas and more on top. Issues and pull requests are
 welcome here.
 
-**Report Hattr problems here, never to Herdr.** If a bug is also in Herdr
+**Report Hastr problems here, never to Herdr.** If a bug is also in Herdr
 itself, say so in the issue; we decide together whether it goes upstream.
 
 ## Issues
@@ -16,7 +16,7 @@ the app, Settings › Send feedback opens an issue with your text.
 
 - Discuss bigger changes in an issue first. Keep PRs small and focused.
 - Keep the change to Herdr's files small and mark it with a `HATTR:` note, so
-  bringing in new Herdr versions stays easy. New Hattr code goes in its own
+  bringing in new Herdr versions stays easy. New Hastr code goes in its own
   files where it can (`src/yayla.rs`, `defaults/mods/yayla/`).
 - Never touch a running Herdr or its herdr-core while testing: use
   `scripts/hattr-dev up | shot | do | down`, which runs fully isolated.

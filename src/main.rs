@@ -104,22 +104,22 @@ fn prepare_wsl_check() -> Result<(), String> {
     Ok(())
 }
 
-/// HATTR: started from a Hattr package (Hattr.app; the hattr folder on Linux and
-/// Windows; a downloaded release or scripts/install-hattr-macos), it is Hattr: its own core session, app folder and id, next to Herdr's and never
+/// HATTR: started from a Hastr package (Hastr.app; the hattr folder on Linux and
+/// Windows; a downloaded release or scripts/install-hattr-macos), it is Hastr: its own core session, app folder and id, next to Herdr's and never
 /// over them. What's set already wins (scripts/hattr-dev, scripts/hattr-fresh).
 fn hattr_defaults() {
     if update::hattr_package().is_none() {
         return;
     }
-    // Like mods::app_dir, named hattr-app: the profile folder on Windows has no HOME.
+    // Like mods::app_dir, named hastr-app: the profile folder on Windows has no HOME.
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::env::home_dir().unwrap_or_default().join(".config"));
     for (key, value) in [
-        ("HC_SESSION", std::ffi::OsString::from("hattr")),
-        ("HERDR_APP_HOME", config.join("hattr-app").into_os_string()),
-        ("HERDR_APP_ID", std::ffi::OsString::from("hattr")),
+        ("HC_SESSION", std::ffi::OsString::from("hastr")),
+        ("HERDR_APP_HOME", config.join("hastr-app").into_os_string()),
+        ("HERDR_APP_ID", std::ffi::OsString::from("hastr")),
     ] {
         if std::env::var_os(key).is_none_or(|v| v.is_empty()) {
             // SAFETY: the first thing main does, before any thread starts.
@@ -171,7 +171,7 @@ fn main() {
         None => {}
         Some("-h" | "--help" | "help") => return print!("{HELP}"),
         Some("--skill") => return print!("{}", include_str!("SKILL.md")),
-        // HATTR: Hattr's version (the update checks the one it downloads with this).
+        // HATTR: Hastr's version (the update checks the one it downloads with this).
         Some("-V" | "--version" | "version") => return println!("herdr-app {}", update_notes::HATTR_VERSION),
         Some(other) => {
             eprint!("herdr-app: unknown argument {other:?}\n\n{HELP}");
@@ -292,7 +292,7 @@ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiv
                 // macOS: always see-through, so a layout can draw its own title bar
                 // live; the app drags the window (window/titlebar.rs).
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Hattr".into()),
+                    title: Some("Hastr".into()),
                     // Windows: hidden for good (it can't change live); the app draws it.
                     appears_transparent: cfg!(any(target_os = "macos", windows)),
                     traffic_light_position: cfg!(target_os = "macos").then(|| point(px(12.0), px(7.0))),
@@ -307,6 +307,6 @@ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiv
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| cx.new(|cx| window::AppWindow::new(core, requests, window, cx)))
-                .expect("cannot open the Hattr window");
+                .expect("cannot open the Hastr window");
             cx.activate(true);
 }

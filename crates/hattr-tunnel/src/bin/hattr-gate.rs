@@ -3,13 +3,13 @@
 use hattr_tunnel::{GateConfig, home_dir, links, pair};
 use std::path::PathBuf;
 
-const HELP: &str = "hattr-gate: lets paired Hattr apps reach this server's herdr-core, with no open port.
+const HELP: &str = "hattr-gate: lets paired Hastr apps reach this server's herdr-core, with no open port.
 
   hattr-gate init [--url URL] [--env K=V]...   make the gate's key (once); URL: the public relay
                                                 (https://NAME.SUB.workers.dev/), env: for programs it runs
   hattr-gate serve [--listen 127.0.0.1:8790]   serve (keep it running: cloudflared forwards here)
-  hattr-gate pair NAME [--url URL] [--out F]   pair a new Hattr: writes NAME.hattr and prints its passphrase
-  hattr-gate links                             paired Hattrs
+  hattr-gate pair NAME [--url URL] [--out F]   pair a new Hastr: writes NAME.hattr and prints its passphrase
+  hattr-gate links                             paired Hastrs
   hattr-gate revoke NAME                       unpair one (takes effect at once)
   hattr-gate show                              the public key, url and env
 
@@ -70,7 +70,7 @@ fn run(args: &[String], home: PathBuf) -> Result<(), String> {
             let (file, pass) = pair(&home, &config, name, &url)?;
             let out = PathBuf::from(flag(args, "--out").unwrap_or_else(|| format!("{name}.hattr")));
             hattr_tunnel::write_private(&out, file.as_bytes()).map_err(|e| format!("{}: {e}", out.display()))?;
-            println!("paired {name}\nfile        {}\npassphrase  {pass}\nIn Hattr: Settings › Machines › Add from file, or `hattr-link import {}`.", out.display(), out.display());
+            println!("paired {name}\nfile        {}\npassphrase  {pass}\nIn Hastr: Settings › Machines › Add from file, or `hattr-link import {}`.", out.display(), out.display());
             Ok(())
         }
         Some("links") => {

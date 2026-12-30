@@ -15,7 +15,7 @@ const SECTIONS = [
   { id: "privacy", title: "Privacy", icon: "shield" },
 ];
 
-const LOOKS = { main: "Hattr", terminals: "Terminals", win98: "Herdr 98" };
+const LOOKS = { main: "Hastr", terminals: "Terminals", win98: "Herdr 98" };
 const APPEARANCES = [
   [null, "System"],
   ["light", "Light"],
@@ -844,10 +844,10 @@ export default class Settings extends View {
     return false;
   }
 
-  // HATTR: how a machine is reached; through a hattr-gate is a Hattr core.
+  // HATTR: how a machine is reached; through a hattr-gate is a Hastr core.
   reach(m) {
     const link = /(^|\/|\s)hattr-link\s+(\S+)\s*$/.exec(m.target ?? "");
-    return link ? `Hattr core · Cloudflare (${link[2]})` : m.via ? `via ${m.target}` : `ssh ${m.target ?? ""}`;
+    return link ? `Hastr core · Cloudflare (${link[2]})` : m.via ? `via ${m.target}` : `ssh ${m.target ?? ""}`;
   }
 
   machineRow(t, m, localVersion) {
@@ -1033,8 +1033,8 @@ export default class Settings extends View {
       .when(Boolean(this.machineNotice), (el) => el.child(div().text_size(12).text_color(t.ansi2).child(this.machineNotice)))
       .child(h_flex().gap(8).child(this.button(t, "st-m-add", "Add a machine", () => run("mod.open", { name: "machine-add" })))
         // HATTR: the setup answer from the welcome; changing it walks the steps again.
-        .child(this.button(t, "st-m-setup", shared("hattr.setup")?.use === "remote" ? "Setup: servers too" : "Setup: only this Mac", () => { closeOverlay(props()?.overlay); run("app.welcome"); })));
-    return this.group(t, "Machines", [...rows, footer], "Your computers, reached over ssh or through Cloudflare (Hattr core: no open port). Their terminals keep running when you disconnect.");
+        .child(this.button(t, "st-m-setup", shared("hattr.setup")?.use === "remote" ? "Setup: servers too" : "Setup: only this device", () => { closeOverlay(props()?.overlay); run("app.welcome"); })));
+    return this.group(t, "Machines", [...rows, footer], "Your computers, reached over ssh or through Cloudflare (Hastr core: no open port). Their terminals keep running when you disconnect.");
   }
 
   // Alerts ---------------------------------------------------------------
@@ -1042,7 +1042,7 @@ export default class Settings extends View {
   alerts(t) {
     const sounds = this.person.sounds ?? {};
     const on = sounds.enabled !== false;
-    const file = (f) => (f ? f.split(/[\\/]/).pop() : "Hattr's sound");
+    const file = (f) => (f ? f.split(/[\\/]/).pop() : "Hastr's sound");
     return this.group(t, "Sounds", [
       this.row(
           t,
@@ -1105,11 +1105,11 @@ export default class Settings extends View {
       .child(this.hattrUpdates(t, u, primary, app))
       .child(this.group(t, "herdr-core", [
         this.row(t, `herdr-core ${c.version ?? ""}`, core[0], core[1] ?? div()),
-      ], "Hattr looks for both every hour and tells you in the corner. herdr-core runs your terminals, so they keep running through its updates."));
+      ], "Hastr looks for both every hour and tells you in the corner. herdr-core runs your terminals, so they keep running through its updates."));
   }
 
 
-  // Hattr: built from its own repo. "Check now" fetches GitHub (Hattr's
+  // Hastr: built from its own repo. "Check now" fetches GitHub (Hastr's
   // commits, and Herdr's upstream ones to sync later); "Update" pulls and
   // builds with scripts/install-hattr-macos, then a restart switches.
   hattrUpdates(t, u, primary, app) {
@@ -1143,24 +1143,24 @@ export default class Settings extends View {
         cx.notify();
       });
     };
-    const built = h.commit ? `Hattr ${h.version} · ${h.commit}` : `Hattr ${h.version} (dev build)`;
-    // A release (scripts/get-hattr) updates itself from Hattr's GitHub releases.
+    const built = h.commit ? `Hastr ${h.version} · ${h.commit}` : `Hastr ${h.version} (dev build)`;
+    // A release (scripts/get-hastr) updates itself from Hastr's GitHub releases.
     const [text, action] = h.release ? app
       : !h.repo
       ? ["A dev build: it updates with scripts/hattr-dev.", null]
       : st.state === "checking" ? ["Checking GitHub\u2026", null]
       : st.state === "building" ? ["Pulling and building\u2026 about two minutes. Your terminals keep running.", null]
-      : st.state === "built" ? ["The new Hattr is built. Restart to switch; your terminals keep running.", primary("st-hattr-restart", "Restart Hattr", () => run("app.restart"))]
+      : st.state === "built" ? ["The new Hastr is built. Restart to switch; your terminals keep running.", primary("st-hattr-restart", "Restart Hastr", () => run("app.restart"))]
       : st.state === "failed" ? [`Couldn't update: ${st.error}`, this.button(t, "st-hattr-check", "Try again", (_e, cx) => check(cx))]
       : st.state === "checked" && st.mine > 0
         ? [`${st.mine} new commit${st.mine === 1 ? "" : "s"} on GitHub.`, primary("st-hattr-update", "Update", (_e, cx) => update(cx))]
         : st.state === "checked" ? ["Up to date with GitHub.", this.button(t, "st-hattr-check", "Check now", (_e, cx) => check(cx))]
         : ["Built from your repo. Check GitHub for new commits.", this.button(t, "st-hattr-check", "Check now", (_e, cx) => check(cx))];
-    const herdr = h.release ? `Built on Herdr ${u.app.version}. Hattr looks for a new release every hour.`
+    const herdr = h.release ? `Built on Herdr ${u.app.version}. Hastr looks for a new release every hour.`
       : st.state === "checked" && st.herdr > 0
-      ? `Herdr has ${st.herdr} new commit${st.herdr === 1 ? "" : "s"} since this build: ask your agent to bring them into Hattr.`
+      ? `Herdr has ${st.herdr} new commit${st.herdr === 1 ? "" : "s"} since this build: ask your agent to bring them into Hastr.`
       : `Built on Herdr ${u.app.version}.`;
-    return this.group(t, "Hattr", [
+    return this.group(t, "Hastr", [
       this.row(t, built, text, h_flex().max_w_full().flex_wrap().gap(8)
         .child(this.button(t, "st-whats-new", "What's new", () => { closeOverlay(props()?.overlay); run("app.whats_new"); }))
         .when(Boolean(action), (el) => el.child(action))),
@@ -1198,16 +1198,16 @@ export default class Settings extends View {
     const s = telemetry();
     const on = s ? s.setting : this.person.telemetry !== false;
     const at = (secs) => new Date(secs * 1000).toLocaleString();
-    const why = s?.off_because ? `Off for now: ${s.off_because} is set where Hattr started.` : null;
-    // Hattr: only Herdr's release builds send; this one never does.
+    const why = s?.off_because ? `Off for now: ${s.off_because} is set where Hastr started.` : null;
+    // Hastr: only Herdr's release builds send; this one never does.
     if (s && !s.sends) return this.group(t, "Usage data", [
-      this.row(t, "Hattr sends no usage data", "Nothing about how you use it leaves this computer. (Herdr's own release builds send an anonymous daily report; Hattr is built without it.)", div()),
+      this.row(t, "Hastr sends no usage data", "Nothing about how you use it leaves this computer. (Herdr's own release builds send an anonymous daily report; Hastr is built without it.)", div()),
     ]);
     const rows = [
       this.row(
           t,
           "Share anonymous usage data",
-          why ?? "Once a day: which agents and features you use, how many spaces and tabs, your system and Hattr's version. Never what's in your terminals, never names of files, folders or projects.",
+          why ?? "Once a day: which agents and features you use, how many spaces and tabs, your system and Hastr's version. Never what's in your terminals, never names of files, folders or projects.",
           this.toggle(t, "st-telemetry", on, (_e, cx) =>
             this.change((p) => {
               if (on) p.telemetry = false;

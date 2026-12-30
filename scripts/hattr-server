@@ -1,12 +1,12 @@
 #!/bin/bash
 # HATTR: puts a server behind your own Cloudflare (free plan is enough), with
-# no open port and no domain, and adds it to Hattr. Run on the Mac.
+# no open port and no domain, and adds it to Hastr. Run on the Mac.
 #
 #   scripts/hattr-server add NAME --ssh 'ssh me@1.2.3.4'   set it all up
 #   scripts/hattr-server rm  NAME [--ssh '...']            take it all down
 #
 # The only permission step is `npx wrangler login` (once, in the browser).
-# ssh is used once, to set the server up; afterwards Hattr reaches it through
+# ssh is used once, to set the server up; afterwards Hastr reaches it through
 # Cloudflare and the server needs no open port at all (ssh can be closed too).
 #
 # Options:
@@ -15,10 +15,10 @@
 #                  never Herdr's own default session)
 #   --no-add       don't add the machine; just print the command
 #   --out DIR      where NAME.hattr goes (default: here); its passphrase is
-#                  printed: use both to add this server to another Mac
+#                  printed: use both to add this server to another device
 #
-# hattr-gate comes from Hattr's release hattr-v<HATTR_VERSION>
-# (.github/workflows/hattr-release.yml), checked against its SHA256SUMS.
+# hattr-gate comes from Hastr's release hastr-v<HATTR_VERSION>
+# (.github/workflows/hastr-release.yml), checked against its SHA256SUMS.
 # Without that release, or with HATTR_BUILD=1, it's built here (Rust + Zig).
 #
 # What it makes (all named hattr-NAME / hattr-relay-NAME):
@@ -32,8 +32,8 @@ repo=$PWD
 # Node from nvm where there's one (Linux, WSL): wrangler runs with npx.
 if [[ -s $HOME/.nvm/nvm.sh ]]; then set +eu; source "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; set -eu; fi
 WRANGLER=(npx -y wrangler@4.170.0)
-export WRANGLER_SEND_METRICS=false # Hattr sends no usage data, nor does wrangler for it
-# Git for Windows' bash (Hattr on Windows without WSL): hattr-link is the Windows
+export WRANGLER_SEND_METRICS=false # Hastr sends no usage data, nor does wrangler for it
+# Git for Windows' bash (Hastr on Windows without WSL): hattr-link is the Windows
 # hattr-link.exe, which takes C:/ paths and keeps its home in the profile folder.
 exe=""; case $(uname -s) in MINGW* | MSYS* | CYGWIN*) exe=.exe ;; esac
 native() { if [[ -n $exe ]]; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
@@ -106,7 +106,7 @@ add_server() {
   # The released hattr-gate matching this version; built here only without one
   # (or with HATTR_BUILD=1), which needs Rust and Zig.
   local version; version=$(tr -d '[:space:]' < HATTR_VERSION)
-  local dl="https://github.com/Cityberry/hattr/releases/download/hattr-v$version" cache="$link_home/.gate"
+  local dl="https://github.com/mervancanturk/hastr/releases/download/hastr-v$version" cache="$link_home/.gate"
   gate_bin="$cache/hattr-gate-$version-${target%%-*}"
   if [[ -z ${HATTR_BUILD:-} ]] && ! have_gate; then
     say "Mac: downloading hattr-gate $version for $arch"
@@ -184,7 +184,7 @@ fi
 units=$HOME/.config/systemd/user; mkdir -p "$units"
 cat > "$units/hattr-gate.service" <<'EOF'
 [Unit]
-Description=hattr-gate: lets paired Hattr apps reach herdr-core (127.0.0.1 only)
+Description=hattr-gate: lets paired Hastr apps reach herdr-core (127.0.0.1 only)
 [Service]
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=%h/.local/bin/hattr-gate serve
@@ -211,7 +211,7 @@ loginctl enable-linger "$USER" 2>/dev/null || sudo -n loginctl enable-linger "$U
   || echo "note: could not enable linger; the services stop when you log out (ask root: loginctl enable-linger $USER)" >&2
 REMOTE
 
-  say "server: pairing this Mac"
+  say "server: pairing this device"
   local me; me=$(scutil --get LocalHostName 2>/dev/null | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-' || true)
   [[ -n $me || -z ${COMPUTERNAME:-} ]] || me=$(printf '%s' "$COMPUTERNAME" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-') # Windows
   me=${me:-mac}
@@ -241,9 +241,9 @@ REMOTE
   local hc_line=${hc_cmd:-hc}
   if ((add)); then
     if [[ -z $hc_cmd ]] && [[ -z ${HC_SESSION:-} || ${HC_SESSION:-} == default ]]; then
-      add=0; say "not adding: \$HC_SESSION is Herdr's own session; run in Hattr's terminal or pass --hc"
+      add=0; say "not adding: \$HC_SESSION is Herdr's own session; run in Hastr's terminal or pass --hc"
     else
-      say "Hattr: adding machine $name"
+      say "Hastr: adding machine $name"
       $hc_line machine add --via "$via" --name "$name" --install >&2
     fi
   fi
@@ -251,7 +251,7 @@ REMOTE
   cat <<EOF
 
 ✓ $name is reachable through Cloudflare, with no open port.
-  For another Mac: $file
+  For another device: $file
   passphrase:      $pass
   (send the passphrase another way than the file)
 EOF
@@ -275,7 +275,7 @@ rm_server() {
     w tunnel delete "$tunnel" --force >/dev/null 2>&1 || api DELETE "/cfd_tunnel/$tunnel?cascade=true" >/dev/null || true
   fi
   rm -f "$state" "$link_home/$name.json"
-  echo "removed $name. In Hattr: hc machine rm $name"
+  echo "removed $name. In Hastr: hc machine rm $name"
 }
 
 case $cmd in add) add_server ;; rm) rm_server ;; esac

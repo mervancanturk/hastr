@@ -1,11 +1,11 @@
 #!/bin/bash
-# HATTR: packs a release of Hattr for this OS, from what cargo built:
+# HATTR: packs a release of Hastr for this OS, from what cargo built:
 #
 #   HATTR_RELEASE=1 cargo build --release            (the app, updating itself)
 #   cargo build --release -p hattr-tunnel --bin hattr-link
-#   scripts/package-hattr   ->  dist/Hattr-<os>-<arch>.tar.gz
+#   scripts/package-hattr   ->  dist/Hastr-<os>-<arch>.tar.gz
 #
-# macOS: Hattr.app, ad hoc signed. Linux: a folder hattr/ with herdr-app, its
+# macOS: Hastr.app, ad hoc signed. Linux: a folder hastr/ with herdr-app, its
 # icon and hattr-files/ (the update swaps the whole folder). Windows (Git Bash):
 # the same folder with herdr-app.exe and two hattr-links: Linux's for WSL2
 # (HATTR_LINK=..., x86_64 musl) and hattr-link.exe for Git for Windows' bash
@@ -21,7 +21,7 @@ case $(uname -s) in Darwin) os=macos ;; Linux) os=linux ;; MINGW* | MSYS* | CYGW
 
 version=$(tr -d '[:space:]' < HATTR_VERSION)
 arch=$(uname -m); [[ $arch == arm64 ]] && arch=aarch64; [[ $arch == amd64 ]] && arch=x86_64
-for notice in LICENSE THIRD-PARTY-NOTICES; do [[ -s $notice ]] || { echo "package-hattr: $notice is missing" >&2; exit 1; }; done
+for notice in LICENSE NOTICE THIRD-PARTY-NOTICES; do [[ -s $notice ]] || { echo "package-hattr: $notice is missing" >&2; exit 1; }; done
 bin=${HATTR_TARGET_DIR:-target/release}
 exe=$bin/herdr-app; [[ $os == windows ]] && exe=$bin/herdr-app.exe
 link=${HATTR_LINK:-$bin/hattr-link}
@@ -29,7 +29,7 @@ link_exe=""; [[ $os == windows ]] && link_exe=${HATTR_LINK_EXE:-$bin/hattr-link.
 [[ -x $exe && -f $link ]] && [[ -z $link_exe || -f $link_exe ]] || { echo "package-hattr: build the app and hattr-link first (see the top of this file)" >&2; exit 1; }
 # bash runs it from the package: a CRLF checkout (git on Windows) would break it.
 ! grep -q $'\r' scripts/hattr-server || { echo "package-hattr: scripts/hattr-server has CRLF line ends (git config core.autocrlf false)" >&2; exit 1; }
-[[ $("$exe" --version | tr -d '\r') == "herdr-app $version" ]] || { echo "package-hattr: $exe isn't Hattr $version" >&2; exit 1; }
+[[ $("$exe" --version | tr -d '\r') == "herdr-app $version" ]] || { echo "package-hattr: $exe isn't Hastr $version" >&2; exit 1; }
 
 # What Set up a server runs, laid out like the repo.
 files() {
@@ -42,46 +42,46 @@ files() {
 }
 
 mkdir -p dist
-out=dist/Hattr-$os-$arch.tar.gz
+out=dist/Hastr-$os-$arch.tar.gz
 if [[ $os == linux || $os == windows ]]; then
-  rm -rf dist/hattr
-  dir=dist/hattr
+  rm -rf dist/hastr
+  dir=dist/hastr
   mkdir -p "$dir"
   cp "$exe" "$dir/"
   # The update finds its folder by this icon (src/update.rs find_root).
   cp assets/icons/hattr-icon.svg "$dir/herdr-app.svg"
-  cp LICENSE THIRD-PARTY-NOTICES "$dir/"
+  cp LICENSE NOTICE THIRD-PARTY-NOTICES "$dir/"
   files "$dir/hattr-files"
-  tar -czf "$out" -C dist hattr
+  tar -czf "$out" -C dist hastr
   echo "$out"
   exit 0
 fi
 
-rm -rf dist/Hattr.app
-app=dist/Hattr.app
+rm -rf dist/Hastr.app
+app=dist/Hastr.app
 res=$app/Contents/Resources/hattr
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$bin/herdr-app" "$app/Contents/MacOS/Hattr"
+cp "$bin/herdr-app" "$app/Contents/MacOS/Hastr"
 cp assets/icons/HATTR.icns "$app/Contents/Resources/HATTR.icns"
-cp LICENSE THIRD-PARTY-NOTICES "$app/Contents/Resources/"
+cp LICENSE NOTICE THIRD-PARTY-NOTICES "$app/Contents/Resources/"
 files "$res"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-    <key>CFBundleExecutable</key><string>Hattr</string>
-    <key>CFBundleIdentifier</key><string>dev.hattr.app</string>
-    <key>CFBundleName</key><string>Hattr</string>
-    <key>CFBundleDisplayName</key><string>Hattr</string>
+    <key>CFBundleExecutable</key><string>Hastr</string>
+    <key>CFBundleIdentifier</key><string>dev.hastr.app</string>
+    <key>CFBundleName</key><string>Hastr</string>
+    <key>CFBundleDisplayName</key><string>Hastr</string>
     <key>CFBundleIconFile</key><string>HATTR</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
     <key>CFBundleVersion</key><string>$version</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
-    <key>NSMicrophoneUsageDescription</key><string>Terminal programs running in Hattr can use the microphone, for example for voice input.</string>
-    <key>NSCameraUsageDescription</key><string>Terminal programs running in Hattr can use the camera.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Terminal programs running in Hattr can use AppleScript to control other apps.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Terminal programs running in Hastr can use the microphone, for example for voice input.</string>
+    <key>NSCameraUsageDescription</key><string>Terminal programs running in Hastr can use the camera.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Terminal programs running in Hastr can use AppleScript to control other apps.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -90,5 +90,5 @@ codesign --force --sign - "$res/target/release/hattr-link"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 
-tar -czf "$out" -C dist Hattr.app
+tar -czf "$out" -C dist Hastr.app
 echo "$out"

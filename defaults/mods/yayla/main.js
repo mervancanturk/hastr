@@ -98,7 +98,7 @@ export default class Yayla extends View {
     }
   }
 
-  // Whether a machine (null = this Mac) is chosen above: its spaces are
+  // Whether a machine (null = this device) is chosen above: its spaces are
   // listed to pick. Herdr lists every machine.
   chosen(machine) {
     return this.herdr || (machine ? this.picked.has(machine) : this.local);
@@ -141,7 +141,7 @@ export default class Yayla extends View {
             .on_click((_e, cx) => { folded ? this.folded.delete(machine) : this.folded.add(machine); cx.notify(); })
             .child(svg(`mods/workspace-chrome/${folded ? "chevron-right" : "chevron-down"}.svg`).size(11).text_color(t.dim))
             .child(svg(`mods/workspace-chrome/${machine ? "server" : "monitor"}.svg`).size(12).text_color(t.dim))
-            .child(div().flex_1().text_size(11).font_medium().text_color(t.muted).child(machine || "This Mac"))
+            .child(div().flex_1().text_size(11).font_medium().text_color(t.muted).child(machine || "This device"))
             .child(div().text_size(11).text_color(t.dim).child(`${count}/${list.length}`)),
           ...(folded ? [] : list.map(row)),
         ];
@@ -230,7 +230,7 @@ export default class Yayla extends View {
       .child(label("Color"))
       .child(h_flex().gap(4).flex_wrap().children(PALETTE.map(swatch)))
       .when(!this.herdr, el => el.child(label("Machines (pick their spaces below)")))
-      .when(!this.herdr, el => el.child(h_flex().gap(6).flex_wrap().children([[null, "This Mac", "monitor"], ...(this.machines ?? []).map(m => [m, m, "server"])].map(([m, text, icon]) => {
+      .when(!this.herdr, el => el.child(h_flex().gap(6).flex_wrap().children([[null, "This device", "monitor"], ...(this.machines ?? []).map(m => [m, m, "server"])].map(([m, text, icon]) => {
         const on = m === null ? this.local : this.picked.has(m);
         return h_flex().id(`ym-${m ?? "local"}`).h(28).px(10).gap(6).items_center().rounded(7).cursor_pointer()
           .border_1().border_color(on ? this.color : t.input).bg(on ? `${this.color}26` : t.background)

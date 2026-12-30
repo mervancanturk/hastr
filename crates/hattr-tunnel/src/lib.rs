@@ -1,7 +1,7 @@
-//! Hattr: reach a server's herdr-core with no open port on the server.
+//! Hastr: reach a server's herdr-core with no open port on the server.
 //!
 //! ```text
-//! Hattr (Mac)                       Cloudflare                     server
+//! Hastr (Mac)                       Cloudflare                     server
 //! herdr-core --via 'hattr-link s1' ─ wss ─ Worker ─ Workers VPC ─ cloudflared ─ hattr-gate ─ sh -c <line>
 //! ```
 //!

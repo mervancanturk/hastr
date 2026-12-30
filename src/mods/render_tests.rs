@@ -253,7 +253,7 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
                 "exec" if first == "sh" && a.get(1).map(from_host).and_then(|v| v.get(2).cloned()) == Some(json!("files")) => {
                     Some(json!({"code":0,"stdout":"d\u{0}src\u{0}f\u{0}README.md\u{0}","stderr":""}))
                 }
-                // HATTR: the welcome looks for Herdr on this Mac: none here.
+                // HATTR: the welcome looks for Herdr on this device: none here.
                 "exec" if first == "sh" && a.get(1).map(from_host).and_then(|v| v.get(1).cloned()).and_then(|v| v.as_str().map(|l| l.contains("Herdr.app"))) == Some(true) => {
                     Some(json!({"code":1,"stdout":"","stderr":""}))
                 }
@@ -1570,7 +1570,7 @@ fn settings_keep_notes_in_the_whats_new_window(cx: &mut TestAppContext) {
     let mut p = props();
     p["section"] = json!("updates");
     let tree = describe(cx, &staged, "frame/settings", true, p, update.clone(), None).unwrap();
-    // Hattr: its own updates row (from the repo) instead of Herdr's.
+    // Hastr: its own updates row (from the repo) instead of Herdr's.
     assert!(tree.contains("st-whats-new") && tree.contains("st-hattr-check") && tree.contains("st-check-core"));
     assert!(!tree.contains("Newest details") && !tree.contains("Older headline"));
     let mut p = props();
@@ -1597,7 +1597,7 @@ fn local_state_and_overlay_initial_descriptions(cx: &mut TestAppContext) {
             Some(&format!("this.page = {page};")),
         )
         .unwrap();
-        let expected = ["Hattr runs your terminals in the background", "How will you use Hattr?", "Choose your panels", "Make it yours"][page - 1];
+        let expected = ["Hastr runs your terminals in the background", "How will you use Hastr?", "Choose your panels", "Make it yours"][page - 1];
         assert!(tree.contains(expected), "welcome page {page}: {tree}");
     }
     for setup in ["", "this.sent = true;", "this.error = 'Fixture error';"] {
@@ -1991,5 +1991,5 @@ fn machine_add_opens_on_the_tab_its_props_ask_for(cx: &mut TestAppContext) {
     let mut p = props();
     p["mode"] = json!("server");
     let tree = describe(cx, &staged, "mods/machine-add", false, p, updates("current", "current"), None).unwrap();
-    assert!(tree.contains("Hattr sets a server up from zero"), "{tree}");
+    assert!(tree.contains("Hastr sets a server up from zero"), "{tree}");
 }

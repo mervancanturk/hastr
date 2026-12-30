@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
-/// HATTR: the app updates as Hattr, from Hattr's own releases (the Herdr version
+/// HATTR: the app updates as Hastr, from Hastr's own releases (the Herdr version
 /// it's built on shows in Settings, as app.version).
 const VERSION: &str = crate::update_notes::HATTR_VERSION;
 
@@ -49,7 +49,7 @@ fn find_root() -> Option<PathBuf> {
 }
 
 /// The folder or bundle name inside a release tarball.
-const PACKED: &str = if cfg!(target_os = "macos") { "Hattr.app" } else { "hattr" };
+const PACKED: &str = if cfg!(target_os = "macos") { "Hastr.app" } else { "hastr" };
 
 fn beside(root: &Path, suffix: &str) -> PathBuf {
     let mut name = root.file_name().unwrap_or_default().to_os_string();
@@ -78,10 +78,10 @@ fn releases() -> String {
     std::env::var("HERDR_RELEASES_URL").unwrap_or_else(|_| "https://releases.herdr.dev".into())
 }
 
-/// HATTR: where Hattr's own releases are: the latest GitHub release's files
+/// HATTR: where Hastr's own releases are: the latest GitHub release's files
 /// (hattr-latest.json, the app, hattr-gate). HATTR_RELEASES_URL points elsewhere (tests).
 fn hattr_releases() -> String {
-    std::env::var("HATTR_RELEASES_URL").unwrap_or_else(|_| "https://github.com/Cityberry/hattr/releases/latest/download".into())
+    std::env::var("HATTR_RELEASES_URL").unwrap_or_else(|_| "https://github.com/mervancanturk/hastr/releases/latest/download".into())
 }
 
 /// The version downloaded and waiting for a restart.
@@ -130,13 +130,13 @@ pub fn set_core(version: Option<String>, managed: Option<String>) {
     }
 }
 
-/// HATTR: a release build (HATTR_RELEASE, from .github/workflows/hattr-release.yml)
+/// HATTR: a release build (HATTR_RELEASE, from .github/workflows/hastr-release.yml)
 /// updates itself; a build from the repo updates with git (Settings › Updates).
 fn checks_app() -> Option<PathBuf> {
     root().filter(|_| option_env!("HATTR_RELEASE").is_some() || std::env::var_os("HATTR_RELEASES_URL").is_some())
 }
 
-/// Every Hattr looks for a newer herdr-core: it updates from Herdr's releases
+/// Every Hastr looks for a newer herdr-core: it updates from Herdr's releases
 /// either way. HATTR_NO_CORE_CHECK=1 turns it off (tests, the dev instances).
 fn checks_core() -> bool {
     std::env::var_os("HATTR_NO_CORE_CHECK").is_none()
@@ -172,15 +172,15 @@ fn without_verbatim(path: &Path) -> PathBuf {
     }
 }
 
-/// HATTR: this program's package's Hattr files, when it runs from one:
-/// Hattr.app/Contents/Resources/hattr (macOS), hattr/hattr-files (Linux, Windows).
-/// A Hattr.app from scripts/install-hattr-macos has none but is Hattr all the same.
+/// HATTR: this program's package's Hastr files, when it runs from one:
+/// Hastr.app/Contents/Resources/hattr (macOS), hattr/hattr-files (Linux, Windows).
+/// A Hastr.app from scripts/install-hattr-macos has none but is Hastr all the same.
 pub fn hattr_package() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
     let dir = exe.parent()?;
     if cfg!(target_os = "macos") {
         let bundle = dir.parent()?.parent()?;
-        let named = bundle.file_name().is_some_and(|n| n.eq_ignore_ascii_case("Hattr.app"));
+        let named = bundle.file_name().is_some_and(|n| n.eq_ignore_ascii_case("Hastr.app"));
         return named.then(|| bundle.join("Contents/Resources/hattr"));
     }
     let files = dir.join("hattr-files");
@@ -191,7 +191,7 @@ pub fn hattr_package() -> Option<PathBuf> {
 pub fn status() -> serde_json::Value {
     serde_json::json!({
         "app": { "version": env!("CARGO_PKG_VERSION"), "ready": ready(), "updates": checks_app().is_some() },
-        // Hattr: built from its repo by scripts/install-hattr-macos, which
+        // Hastr: built from its repo by scripts/install-hattr-macos, which
         // stamps the commit and where the repo is (Settings › Updates pulls there).
         "hattr": {
             "version": crate::update_notes::HATTR_VERSION,
@@ -352,7 +352,7 @@ fn check_from(root: &Path, releases: &str) -> Result<Option<String>, String> {
     let (Some(url), Some(sha)) = (entry["url"].as_str(), entry["sha256"].as_str()) else {
         return Ok(None);
     };
-    tracing::info!("downloading Hattr {version}");
+    tracing::info!("downloading Hastr {version}");
     let work = beside(root, ".download");
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
@@ -447,7 +447,7 @@ fn run(cmd: &mut Command) -> Result<(), String> {
 
 fn exe_in(app: &Path) -> PathBuf {
     if cfg!(target_os = "macos") {
-        app.join("Contents/MacOS/Hattr")
+        app.join("Contents/MacOS/Hastr")
     } else {
         app.join(format!("herdr-app{}", std::env::consts::EXE_SUFFIX))
     }
@@ -713,7 +713,7 @@ mod tests {
         let p = |s: &str| without_verbatim(Path::new(s));
         assert_eq!(p(r"\\?\C:\Users\a\hattr\hattr-files"), PathBuf::from(r"C:\Users\a\hattr\hattr-files"));
         assert_eq!(p(r"\\?\UNC\server\share\hattr-files"), PathBuf::from(r"\\?\UNC\server\share\hattr-files"));
-        assert_eq!(p("/Applications/Hattr.app/Contents/Resources/hattr"), PathBuf::from("/Applications/Hattr.app/Contents/Resources/hattr"));
+        assert_eq!(p("/Applications/Hastr.app/Contents/Resources/hattr"), PathBuf::from("/Applications/Hastr.app/Contents/Resources/hattr"));
     }
 
     #[test]

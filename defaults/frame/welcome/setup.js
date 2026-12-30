@@ -1,6 +1,6 @@
-// HATTR: the setup steps of the welcome. One question first: only this Mac,
+// HATTR: the setup steps of the welcome. One question first: only this device,
 // or servers too (and later the phone)? Remote needs a Cloudflare account,
-// reached with wrangler: Hattr checks what's missing and installs it.
+// reached with wrangler: Hastr checks what's missing and installs it.
 // The answer lives in shared "hattr.setup": { use: "local" | "remote", account }.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -9,13 +9,13 @@ import { exec, home, shared, setShared, updates, window } from "herdr";
 const repo = () => updates().hattr?.files ?? updates().hattr?.repo ?? ""; // the repo, or the release bundle's copy
 
 // nvm's Node first, where there is one (Linux, WSL).
-export const WRANGLER = '[ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; WRANGLER_SEND_METRICS=false npx -y wrangler@4.170.0'; // Hattr sends no usage data, nor does wrangler for it
+export const WRANGLER = '[ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; WRANGLER_SEND_METRICS=false npx -y wrangler@4.170.0'; // Hastr sends no usage data, nor does wrangler for it
 const W = (name) => `mods/workspace-chrome/${name}.svg`;
 const WINDOWS = window()?.platform === "windows";
 
 // HATTR: the shell the setup runs in: sh on macOS, Linux and in WSL (with WSL,
 // exec runs in the distro); on Windows without WSL, Git for Windows' bash, with
-// its tools, Windows' ssh (it has the agent) and winget's Node on PATH (Hattr's
+// its tools, Windows' ssh (it has the agent) and winget's Node on PATH (Hastr's
 // own PATH is older than a Node installed from here). Same in machine-add/cloud.js.
 const GIT_PATH = 'PATH="$(/usr/bin/cygpath -u "${SYSTEMROOT:-C:/Windows}")/System32/OpenSSH:/mingw64/bin:/usr/bin:$PATH:$(/usr/bin/cygpath -u "${PROGRAMFILES:-${ProgramFiles:-C:/Program Files}}")/nodejs"; export PATH; ';
 async function findShell() {
@@ -196,17 +196,17 @@ let gitBash = false; // what the "unix" check found
 const NEEDS = [
   // Windows: what servers need are Unix tools: Git for Windows' bash, or WSL2's
   // Linux when "This computer" is a distro.
-  ...(WINDOWS ? [{ id: "unix", title: "Git for Windows (or WSL2)", why: "Hattr's server setup is Unix tools: Git for Windows' bash, or WSL2's Linux.",
+  ...(WINDOWS ? [{ id: "unix", title: "Git for Windows (or WSL2)", why: "Hastr's server setup is Unix tools: Git for Windows' bash, or WSL2's Linux.",
     check: null, fix: WINGET("Git.Git"), fixLabel: "Install Git",
-    help: "Or use WSL2: wsl --install in PowerShell as administrator, restart, choose the distro in Settings › Machines › This computer, then Restart Hattr." }] : []),
+    help: "Or use WSL2: wsl --install in PowerShell as administrator, restart, choose the distro in Settings › Machines › This computer, then Restart Hastr." }] : []),
   ...(MAC ? [{ id: "brew", title: "Homebrew", why: "Installs Node for you.",
     check: "command -v brew || [ -x /opt/homebrew/bin/brew ] || [ -x /usr/local/bin/brew ]", fix: null, help: "Install it from brew.sh (it asks for your Mac password), then check again." }] : []),
   { id: "node", title: "Node.js", why: "Runs wrangler, Cloudflare's own tool. Nothing else uses it.",
     check: NVM + "command -v npx", fix: MAC ? "PATH=/opt/homebrew/bin:/usr/local/bin:$PATH brew install node"
       : WINDOWS ? () => (gitBash ? WINGET("OpenJS.NodeJS.LTS") : NVM_FIX) : NVM_FIX },
-  // Needed only while hattr-gate has no release to download (.github/workflows/hattr-release.yml).
-  { id: "build", title: "hattr-gate for your servers", why: "Downloaded from Hattr's releases; built here (with Rust and Zig) when there is none yet.",
-    check: () => `v=$(tr -d '[:space:]' < "${repo()}/HATTR_VERSION"); curl -fsIL -o /dev/null --max-time 15 "https://github.com/Cityberry/hattr/releases/download/hattr-v$v/SHA256SUMS" || { command -v cargo >/dev/null && [ -x ${ZIG} ]; }`,
+  // Needed only while hattr-gate has no release to download (.github/workflows/hastr-release.yml).
+  { id: "build", title: "hattr-gate for your servers", why: "Downloaded from Hastr's releases; built here (with Rust and Zig) when there is none yet.",
+    check: () => `v=$(tr -d '[:space:]' < "${repo()}/HATTR_VERSION"); curl -fsIL -o /dev/null --max-time 15 "https://github.com/mervancanturk/hastr/releases/download/hastr-v$v/SHA256SUMS" || { command -v cargo >/dev/null && [ -x ${ZIG} ]; }`,
     fix: null, help: "No hattr-gate release yet, and building it needs Rust and Zig: install what scripts/install-hattr-macos needs (see the README), then check again." },
   { id: "cloudflare", title: "Cloudflare account", why: "Your servers are reached through it, with no open port. The free plan is enough; no domain.",
     check: `${WRANGLER} whoami --json </dev/null 2>&1`, slow: "Getting Cloudflare's tool (the first time takes about a minute)…", fix: "login", fixLabel: "Log in to Cloudflare" },
@@ -327,10 +327,10 @@ export class Setup {
   useChoice(t, para) {
     const use = setup().use;
     return v_flex().gap(12)
-      .child(this.card(t, "w-use-local", use === "local", "monitor", "Only this Mac",
+      .child(this.card(t, "w-use-local", use === "local", "monitor", "Only this device",
         "Your terminals and agents run here, in herdr-core in the background. Nothing else to set up.", (_e, cx) => cx.spawn(async () => this.choose("local"))))
       .child(this.card(t, "w-use-remote", use === "remote", "server", "My servers too (and soon, my phone)",
-        "Agents keep running on your servers while this Mac sleeps. Hattr reaches them through your own Cloudflare account, so nothing on them is open to the internet: no port, not even ssh. Needs a free Cloudflare account; Hattr sets up the rest.", (_e, cx) => cx.spawn(async () => this.choose("remote"))))
+        "Agents keep running on your servers while this device sleeps. Hastr reaches them through your own Cloudflare account, so nothing on them is open to the internet: no port, not even ssh. Needs a free Cloudflare account; Hastr sets up the rest.", (_e, cx) => cx.spawn(async () => this.choose("remote"))))
       .child(para("You can change this later in Settings › Machines."));
   }
 
@@ -374,7 +374,7 @@ export class Setup {
       .child(this.login.other(t)));
     if (n.id === "cloudflare" && ok && this.accounts.length > 1) {
       row.child(v_flex().pl(18).gap(2)
-        .child(div().text_size(12).text_color(setup().account ? t.muted : t.blocked).child("Which account should Hattr use?"))
+        .child(div().text_size(12).text_color(setup().account ? t.muted : t.blocked).child("Which account should Hastr use?"))
         .children(this.accounts.map((a) => h_flex().id(`w-acct-${a.id}`).h(28).px(8).gap(8).items_center().rounded(6)
           .cursor_pointer().hover((s) => s.bg(t.hover))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())

@@ -1,23 +1,25 @@
-# HATTR: a Hattr release, run by hand only (Actions › hattr-release › Run
-# workflow): nothing triggers it on push. Public repo: free runner minutes.
-# targets: build one platform to check a fix (gh workflow run hattr-release.yml
+# HATTR: a Hastr release: a pushed tag hastr-v<HATTR_VERSION>, or by hand
+# (Actions › hastr-release › Run workflow). Public repo: free runner minutes.
+# targets: build one platform to check a fix (gh workflow run hastr-release.yml
 # -f targets=windows -f publish=false); a release needs all.
 #
-# Release hattr-v<HATTR_VERSION>, marked latest, with:
-#   Hattr-macos-aarch64.tar.gz     the app (ad hoc signed); scripts/get-hattr installs it
-#   Hattr-linux-{x86_64,aarch64}.tar.gz   the app for Linux (a folder)
-#   Hattr-windows-x86_64.tar.gz    the app for Windows (unsigned; its server tools run in WSL2 or Git for Windows' bash)
+# Release hastr-v<HATTR_VERSION>, a PRE-release while Hastr is in beta, with:
+#   Hastr-macos-aarch64.tar.gz     the app (ad hoc signed); scripts/get-hastr installs it
+#   Hastr-linux-{x86_64,aarch64}.tar.gz   the app for Linux (a folder)
+#   Hastr-windows-x86_64.tar.gz    the app for Windows (unsigned; its server tools run in WSL2 or Git for Windows' bash)
 #   hattr-gate-{x86_64,aarch64}-linux-musl   for servers; scripts/hattr-server downloads it
 #   SHA256SUMS
-#   hattr-latest.json              what installed Hattrs check every hour to update themselves
+#   hattr-latest.json              what installed Hastrs check every hour to update themselves
 #
 # Built with HATTR_RELEASE (updates itself), never HERDR_APP_RELEASE (that one
-# turns on Herdr's usage reports; Hattr sends none).
+# turns on Herdr's usage reports; Hastr sends none).
 # Before running: bump HATTR_VERSION and src/update_notes.rs, add the section to
-# HATTR_CHANGELOG.md. Not a v* tag: those are upstream's release.yml.
-name: hattr-release
+# HATTR_CHANGELOG.md. Tags are hastr-v*; upstream's release.yml is removed here.
+name: hastr-release
 
 on:
+  push:
+    tags: ["hastr-v*"]
   workflow_dispatch:
     inputs:
       targets:
@@ -34,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: hattr-release
+  group: hastr-release
   cancel-in-progress: false
 
 env:
@@ -44,13 +46,18 @@ env:
 jobs:
   # hattr-gate for servers, and the Linux hattr-link Windows packs for WSL2.
   gate:
-    if: inputs.targets == 'all' || inputs.targets == 'windows'
+    if: github.event_name == 'push' || inputs.targets == 'all' || inputs.targets == 'windows'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Tag matches HATTR_VERSION
+        if: github.ref_type == 'tag'
+        run: |
+          want="hastr-v$(tr -d '[:space:]' < HATTR_VERSION)"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "tag $GITHUB_REF_NAME != $want" >&2; exit 1; }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
@@ -66,7 +73,7 @@ jobs:
             cargo +"$RUST_TOOLCHAIN" zigbuild --release --locked -p hattr-tunnel --bin hattr-gate --target "$arch-unknown-linux-musl"
             cp "target/$arch-unknown-linux-musl/release/hattr-gate" "out/hattr-gate-$arch-linux-musl"
           done
-          # Windows Hattr's hattr-link: it runs inside WSL2.
+          # Windows Hastr's hattr-link: it runs inside WSL2.
           cargo +"$RUST_TOOLCHAIN" zigbuild --release --locked -p hattr-tunnel --bin hattr-link --target x86_64-unknown-linux-musl
           mkdir -p link && cp target/x86_64-unknown-linux-musl/release/hattr-link link/
           file out/*
@@ -111,8 +118,9 @@ jobs:
             pkg-config clang libclang-dev \
             libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libvulkan-dev libfontconfig-dev libfreetype-dev
-      - name: Build Hattr
+      - name: Build Hastr
         run: |
+          [ -z "${HERDR_APP_RELEASE:-}" ] || { echo "HERDR_APP_RELEASE must never be set (telemetry)" >&2; exit 1; }
           export ZIG=$(command -v zig)
           HATTR_RELEASE=1 HATTR_COMMIT=$(git rev-parse --short HEAD) cargo +"$RUST_TOOLCHAIN" build --release --locked -p herdr-app
           cargo +"$RUST_TOOLCHAIN" build --release --locked -p hattr-tunnel --bin hattr-link
@@ -120,12 +128,12 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-${{ matrix.target }}
-          path: dist/Hattr-${{ matrix.target }}.tar.gz
+          path: dist/Hastr-${{ matrix.target }}.tar.gz
           if-no-files-found: error
 
   windows:
     needs: gate
-    if: inputs.targets == 'all' || inputs.targets == 'windows'
+    if: github.event_name == 'push' || inputs.targets == 'all' || inputs.targets == 'windows'
     runs-on: windows-2022
     timeout-minutes: 60
     defaults:
@@ -148,13 +156,13 @@ jobs:
         with:
           name: link-wsl
           path: link
-      - name: get-hattr.ps1 parses
+      - name: get-hastr.ps1 parses
         shell: pwsh
         run: |
           $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\scripts\get-hattr.ps1", [ref]$null, [ref]$errors) | Out-Null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\scripts\get-hastr.ps1", [ref]$null, [ref]$errors) | Out-Null
           if ($errors) { $errors; exit 1 }
-      - name: Build Hattr
+      - name: Build Hastr
         run: |
           # bindgen's libclang: the runner image's LLVM.
           export LIBCLANG_PATH="C:\\Program Files\\LLVM\\bin"
@@ -171,12 +179,12 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-windows-x86_64
-          path: dist/Hattr-windows-x86_64.tar.gz
+          path: dist/Hastr-windows-x86_64.tar.gz
           if-no-files-found: error
 
   publish:
     needs: [gate, app, windows]
-    if: inputs.publish && inputs.targets == 'all'
+    if: github.event_name == 'push' || (inputs.publish && inputs.targets == 'all')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -194,22 +202,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(tr -d '[:space:]' < HATTR_VERSION)
-          tag="hattr-v$version"
+          tag="hastr-v$version"
           cd out
           rm -f hattr-link
-          sha256sum Hattr-*.tar.gz hattr-gate-* > SHA256SUMS
+          sha256sum Hastr-*.tar.gz hattr-gate-* > SHA256SUMS
           cat SHA256SUMS
-          # One entry per app build: what installed Hattrs download (src/update.rs target()).
+          # One entry per app build: what installed Hastrs download (src/update.rs target()).
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
-          awk -v base="$base" '$2 ~ /^Hattr-.*\.tar\.gz$/ { t = $2; sub(/^Hattr-/, "", t); sub(/\.tar\.gz$/, "", t); print t, base "/" $2, $1 }' SHA256SUMS \
+          awk -v base="$base" '$2 ~ /^Hastr-.*\.tar\.gz$/ { t = $2; sub(/^Hastr-/, "", t); sub(/\.tar\.gz$/, "", t); print t, base "/" $2, $1 }' SHA256SUMS \
             | jq -R -s --arg v "$version" '{version: $v, targets: (split("\n") | map(select(length > 0) | split(" ") | {key: .[0], value: {url: .[1], sha256: .[2]}}) | from_entries)}' > hattr-latest.json
           cat hattr-latest.json
           notes=$(awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' ../HATTR_CHANGELOG.md)
+          unsigned="**Beta, unsigned builds.** macOS: right-click Hastr.app and choose Open (once). Windows: SmartScreen shows More info, then Run anyway. Linux: no signing needed."
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" * --clobber -R "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" * -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-              --title "Hattr $version" --notes "${notes:-Hattr $version}
+            gh release create "$tag" * -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "Hastr $version" --notes "${notes:-Hastr $version}
 
-          Install: \`curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/get-hattr | sh\`"
+          $unsigned
+
+          Install: \`curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/scripts/get-hastr | sh\`"
           fi

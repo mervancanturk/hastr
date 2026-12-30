@@ -1,5 +1,5 @@
 // HATTR: get a server ready for agents, right after it's set up (or later, from
-// Settings › Machines › Tools): Hattr's pick (Claude Code + OpenWolf + cswap),
+// Settings › Machines › Tools): Hastr's pick (Claude Code + OpenWolf + cswap),
 // or the agent CLIs one by one. Everything installs into the server account's
 // home, without root. Opened with
 // mod.open {name: "server-tools", props: {machine}}.
@@ -33,7 +33,7 @@ const TOOLS = {
   cswap: { title: "cswap", about: "Switch Claude Code between your accounts when one runs out (cswap add, cswap switch).", needs: ["uv"],
     check: "command -v cswap", install: "uv tool install claude-swap" },
 };
-// Hattr recommends: Claude Code with what makes it last longer. Custom: the agent CLIs.
+// Hastr recommends: Claude Code with what makes it last longer. Custom: the agent CLIs.
 const RECOMMENDED = ["claude", "openwolf", "cswap"];
 const CUSTOM = ["claude", "codex", "agy"];
 
@@ -169,7 +169,7 @@ export default class ServerTools extends View {
       .child(div().text_size(12.8).line_height("19px").text_color(t.muted)
         .child("What your agents need there. It installs into your account's home on the server, without root. Settings › Machines › Tools brings you back."))
       .child(h_flex().gap(8)
-        .child(this.card(t, "recommended", "Hattr recommends", "Claude Code (its own installer), with OpenWolf and cswap"))
+        .child(this.card(t, "recommended", "Hastr recommends", "Claude Code (its own installer), with OpenWolf and cswap"))
         .child(this.card(t, "custom", "Custom", "Pick the agent CLIs yourself")))
       .child(v_flex().rounded(12).border_1().border_color(t.border).bg(t.background).overflow_hidden()
         .children(rows.map((id) => this.row(t, id, custom))))

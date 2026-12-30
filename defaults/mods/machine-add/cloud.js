@@ -1,6 +1,6 @@
 // HATTR: machines reached through Cloudflare, with no open port on them
 // (crates/hattr-tunnel). Two ways in:
-//   file    a .hattr file + passphrase from `hattr-gate pair` or another Mac:
+//   file    a .hattr file + passphrase from `hattr-gate pair` or another device:
 //           hattr-link import, then hc machine add --via 'hattr-link NAME'
 //   server  set a server up from zero over ssh, once: scripts/hattr-server add
 //           (Cloudflare login in the browser is the only question)
@@ -9,7 +9,7 @@ import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
 import { exec, hc, home, notify as toast, pickFiles, pickFolder, readTextFile, shared, updates, window } from "herdr";
 
 const I = (name) => `mods/workspace-chrome/${name}.svg`;
-const WRANGLER = '[ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; WRANGLER_SEND_METRICS=false npx -y wrangler@4.170.0'; // Hattr sends no usage data, nor does wrangler for it
+const WRANGLER = '[ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; WRANGLER_SEND_METRICS=false npx -y wrangler@4.170.0'; // Hastr sends no usage data, nor does wrangler for it
 
 // HATTR: the shell this runs in: sh on macOS, Linux and in WSL (with WSL, exec
 // runs in the distro); on Windows without WSL, Git for Windows' bash, with its
@@ -225,7 +225,7 @@ export class Cloud {
       s.on("blur", () => { if (this.focus === id) this.focus = null; this.notify(); });
       return s;
     };
-    this.nameInput = this.input("name", "name in Hattr");
+    this.nameInput = this.input("name", "name in Hastr");
     this.passInput = this.input("pass", "XXXX-XXXX-XXXX-XXXX", true);
     this.sshInput = this.input("ssh", "user@host or a Host from ~/.ssh/config");
   }
@@ -234,7 +234,7 @@ export class Cloud {
 
   busy(on) { this.frame.hold?.(on); }
 
-  // A name already in Hattr: say so before doing anything.
+  // A name already in Hastr: say so before doing anything.
   async taken(name) {
     const r = await hc(["machine", "ls", "--json"]).catch(() => null);
     let names = [];
@@ -316,10 +316,10 @@ export class Cloud {
     const target = this.sshInput.value().trim();
     const name = nameOf(this.nameInput.value() || target);
     if (!target || !name || this.state === "working") return;
-    if (!repo()) { this.state = "This build doesn't know its source folder: install Hattr with scripts/install-hattr-macos."; this.notify(); return; }
+    if (!repo()) { this.state = "This build doesn't know its source folder: install Hastr with scripts/install-hattr-macos."; this.notify(); return; }
     if (await this.taken(name)) { this.state = `"${name}" is already a machine here: pick another name, or remove it in Settings › Machines first.`; this.notify(); return; }
     const shell = await unix();
-    if (!shell) { this.state = "Setting up a server needs Unix tools: install Git for Windows and Node (Hattr's welcome can), or use WSL2."; this.notify(); return; }
+    if (!shell) { this.state = "Setting up a server needs Unix tools: install Git for Windows and Node (Hastr's welcome can), or use WSL2."; this.notify(); return; }
     // Git for Windows: C:/ paths, which this app reads too, and hattr-link.exe's
     // home (the profile folder's, as hc's --via line finds it).
     const git = shell.git;
@@ -353,7 +353,7 @@ export class Cloud {
       this.state = `${name} is set up, but adding it here failed: ${added}. Set it up again to retry.`;
     } else if (r.code === 0) {
       const pass = (r.stdout.match(/passphrase:\s*(\S+)/) ?? [])[1];
-      const file = (r.stdout.match(/another Mac:\s*(.+)/) ?? [])[1]?.trim();
+      const file = (r.stdout.match(/another device:\s*(.+)/) ?? [])[1]?.trim();
       this.state = "done";
       this.result = { name, pass, file, server: true };
     } else {
@@ -390,7 +390,7 @@ export class Cloud {
       .child(svg(I("spinner")).size(12).text_color(t.working).spin(900))
       .child(div().flex_1().min_w(0).text_size(12.5).text_color(t.muted).child(this.step || "Working…"));
     if (this.state === "login") return v_flex().gap(8).pt(12)
-      .child(div().text_size(12.5).text_color(t.muted).child("Hattr needs to use your Cloudflare account once: you allow it in a browser, then come back."))
+      .child(div().text_size(12.5).text_color(t.muted).child("Hastr needs to use your Cloudflare account once: you allow it in a browser, then come back."))
       .child(this.login.waiting()
         ? this.login.render(t, (id, label, primary, action) => this.button(t, id, label, primary, action))
         : h_flex().gap(8).items_center()
@@ -402,7 +402,7 @@ export class Cloud {
         .child(h_flex().gap(6).items_center().text_size(12.8).text_color(t.ansi2).child(svg(I("circle-check")).size(13))
           .child(`${r.name} is added: reached through Cloudflare, with no open port.`));
       if (r.pass) box.child(div().pt(4).text_size(12.5).line_height("18px").text_color(t.muted)
-        .child("To use it on another Mac too, save its .hattr file and copy the passphrase. Send them separately (the file by mail, the passphrase by message, say)."))
+        .child("To use it on another device too, save its .hattr file and copy the passphrase. Send them separately (the file by mail, the passphrase by message, say)."))
         .child(h_flex().gap(8).items_center()
           .when(Boolean(r.file), (el) => el.child(this.button(t, "mc-save", this.saved ? "Saved" : "Save .hattr file…", false, (_e, cx) => cx.spawn(async () => this.saveFile()))))
           .child(this.button(t, "mc-copy", this.copied ? "Copied" : "Copy passphrase", false, (_e, cx) => { cx.write_to_clipboard(r.pass); this.copied = true; this.notify(); })))
@@ -418,7 +418,7 @@ export class Cloud {
     const ready = this.file && nameOf(this.nameInput.value()) && this.passInput.value().trim() && this.state !== "working";
     return v_flex().gap(12)
       .child(div().text_size(12.8).line_height("19px").text_color(t.muted)
-        .child("A server set up with hattr-gate gives a .hattr file and a passphrase. Hattr reaches it through Cloudflare: nothing on it is open to the internet."))
+        .child("A server set up with hattr-gate gives a .hattr file and a passphrase. Hastr reaches it through Cloudflare: nothing on it is open to the internet."))
       .child(h_flex().gap(10).items_center()
         .child(this.button(t, "mc-pick", this.file ? "Choose another" : "Choose .hattr file", !this.file, (_e, cx) => cx.spawn(async () => this.pick())))
         .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(this.file ? t.foreground : t.dim).child(this.file ?? "No file chosen")))
@@ -436,7 +436,7 @@ export class Cloud {
     const hosts = (this.hosts() ?? []).slice(0, 8);
     return v_flex().gap(12)
       .child(div().text_size(12.8).line_height("19px").text_color(t.muted)
-        .child("Hattr sets a server up from zero, on your own Cloudflare account (the free plan is enough, no domain needed). It uses ssh once to install hattr-gate and cloudflared there, without root. Afterwards the server needs no open port: you can close ssh too."))
+        .child("Hastr sets a server up from zero, on your own Cloudflare account (the free plan is enough, no domain needed). It uses ssh once to install hattr-gate and cloudflared there, without root. Afterwards the server needs no open port: you can close ssh too."))
       .child(this.field(t, "How ssh reaches it, this once", this.sshInput, "ssh"))
       .when(hosts.length > 0 && !target, (el) => el.child(h_flex().flex_wrap().gap(6)
         .children(hosts.map((h) => div().id(`mc-host-${h.alias}`).px(8).py(3).rounded(6).bg(t.raised).border_1().border_color(t.border)

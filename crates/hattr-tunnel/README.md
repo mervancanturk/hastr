@@ -1,10 +1,10 @@
 # hattr-tunnel: reach a server with no open port
 
-Hattr reaches a server's herdr-core through **Cloudflare**, on your own free
+Hastr reaches a server's herdr-core through **Cloudflare**, on your own free
 account, with **no inbound port** on the server and **no domain**:
 
 ```
-Hattr ─ hattr-link ─wss─► your Worker (*.workers.dev) ─► Cloudflare Tunnel ─► cloudflared ─► hattr-gate (127.0.0.1) ─► herdr-core
+Hastr ─ hattr-link ─wss─► your Worker (*.workers.dev) ─► Cloudflare Tunnel ─► cloudflared ─► hattr-gate (127.0.0.1) ─► herdr-core
             └──────────────── Noise, end to end: Cloudflare sees only ciphertext ────────────────┘
 ```
 
@@ -17,11 +17,11 @@ Hattr ─ hattr-link ─wss─► your Worker (*.workers.dev) ─► Cloudflare 
   the tunnel through a Workers VPC binding and never reads the bytes.
 - **Pairing** happens by file: `hattr-gate pair` writes a `.hattr` file
   (sealed with scrypt + ChaCha20-Poly1305) and prints its passphrase. Each
-  paired Hattr has its own key, and `hattr-gate revoke NAME` cuts it off at once.
+  paired Hastr has its own key, and `hattr-gate revoke NAME` cuts it off at once.
 
 ## One command
 
-On the Mac, in the Hattr repo:
+On the Mac, in the Hastr repo:
 
 ```sh
 npx wrangler login                                   # once: the only permission step
@@ -30,16 +30,16 @@ scripts/hattr-server add myserver --ssh 'ssh me@1.2.3.4'
 
 It does everything below. It creates the tunnel, the VPC service and the relay
 on your account. It downloads hattr-gate for the server (Linux x86_64 or arm64)
-from Hattr's release and installs it with cloudflared as systemd user services
-(no root). Then it pairs this Mac and adds the machine to Hattr, which installs
+from Hastr's release and installs it with cloudflared as systemd user services
+(no root). Then it pairs this device and adds the machine to Hastr, which installs
 herdr-core there from Herdr's release.
 ssh is used once, for the setup. Afterwards the server needs no open port, and
 it survives reboots.
 
 - `--account ID`: needed when your login sees more than one Cloudflare account.
 - It also writes `myserver.hattr` and prints a passphrase. Together they add
-  this server to another Mac: `hattr-link import myserver.hattr`.
-- Running it again repairs the setup and re-pairs this Mac.
+  this server to another device: `hattr-link import myserver.hattr`.
+- Running it again repairs the setup and re-pairs this device.
 - `scripts/hattr-server rm myserver --ssh '…'` removes all of it, on Cloudflare
   and on the server.
 
@@ -52,7 +52,7 @@ it survives reboots.
 You need:
 - a Cloudflare account (free is fine);
 - a server with herdr-core;
-- a Mac with Hattr (`hattr-link` comes inside the release's Hattr.app, or
+- a Mac with Hastr (`hattr-link` comes inside the release's Hastr.app, or
   `scripts/install-hattr-macos` puts it in `~/.local/bin`);
 - a Linux server, x86_64 or arm64 (hattr-gate is built for those).
 
@@ -95,10 +95,10 @@ curl -fsSL -o ~/.local/bin/cloudflared \
   https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
 chmod +x ~/.local/bin/cloudflared
 
-# hattr-gate, from Hattr's latest release (hattr-gate-aarch64-linux-musl on ARM servers);
+# hattr-gate, from Hastr's latest release (hattr-gate-aarch64-linux-musl on ARM servers);
 # check it against the release's SHA256SUMS:
 curl -fsSL -o ~/.local/bin/hattr-gate \
-  https://github.com/Cityberry/hattr/releases/latest/download/hattr-gate-x86_64-linux-musl
+  https://github.com/mervancanturk/hastr/releases/latest/download/hattr-gate-x86_64-linux-musl
 chmod +x ~/.local/bin/hattr-gate
 
 hattr-gate init --url https://hattr-relay-myserver.<you>.workers.dev/
@@ -148,16 +148,16 @@ hattr-link test myserver                         # ok: <server>, <herdr-core pat
 HC_SESSION=hattr hc machine add --via 'hattr-link myserver' --name myserver
 ```
 
-The server shows up in Hattr like any other machine.
+The server shows up in Hastr like any other machine.
 
 ## Day to day
 
 | | |
 |---|---|
-| `hattr-gate links` | Hattrs paired with this server |
+| `hattr-gate links` | Hastrs paired with this server |
 | `hattr-gate revoke NAME` | unpair one; takes effect on its next connection |
 | `hattr-gate show` | the gate's public key, relay url, env |
-| `hattr-link ls` / `rm NAME` | servers this Mac knows |
+| `hattr-link ls` / `rm NAME` | servers this device knows |
 
 ## What protects what
 
@@ -167,7 +167,7 @@ The server shows up in Hattr like any other machine.
 - **Inside:** Noise IK (X25519, ChaCha20-Poly1305, BLAKE2s). The Mac checks the
   gate's key and the gate checks the Mac's key against `links/`. Cloudflare
   carries ciphertext only.
-- **On the server**, a paired Hattr can run commands as the gate's user, the
+- **On the server**, a paired Hastr can run commands as the gate's user, the
   same as ssh. Run the gate as the user whose herdr-core you want to reach.
 
 Cleanup on Cloudflare: `wrangler delete hattr-relay-myserver`,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# HATTR: the installed Hattr as a brand-new user sees it, next to your own and
+# HATTR: the installed Hastr as a brand-new user sees it, next to your own and
 # without touching it: own app home, own core session, and its own empty HOME,
 # so it finds no Herdr, no ~/.ssh and no Cloudflare login (Homebrew, Node, Rust
 # and Zig stay reachable: they're system-wide or passed in).
@@ -8,12 +8,12 @@
 #   scripts/hattr-fresh down     quit it and delete everything it made
 set -euo pipefail
 root=/var/tmp/hattr-fresh
-bin="$HOME/Applications/Hattr.app/Contents/MacOS/Hattr"
+bin="$HOME/Applications/Hastr.app/Contents/MacOS/Hastr"
 real=$HOME
 export ZIG=${ZIG:-$real/.local/zig/zig-aarch64-macos-0.16.0/zig}
 export PATH="$root/home/.local/bin:$real/.cargo/bin:$(dirname "$ZIG"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export CARGO_HOME=${CARGO_HOME:-$real/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$real/.rustup}
-export HOME=$root/home HC_SESSION=hattr-fresh HERDR_APP_HOME=$root/home/.config/hattr-app HERDR_APP_ID=hattr-fresh XDG_STATE_HOME=$root/state
+export HOME=$root/home HC_SESSION=hattr-fresh HERDR_APP_HOME=$root/home/.config/hastr-app HERDR_APP_ID=hattr-fresh XDG_STATE_HOME=$root/state
 case ${1:-up} in
   up)
     mkdir -p "$HOME/.local/bin" "$XDG_STATE_HOME"
@@ -24,22 +24,22 @@ case ${1:-up} in
     chmod +x "$HOME/.local/bin/ssh"
     # The app takes PATH from the login shell; put ~/.local/bin first, as most setups do.
     echo 'export PATH="$HOME/.local/bin:$PATH"' >"$HOME/.zprofile"
-    # Its ~/.ssh/config knows the test server (the Lima VM hattr-vps), if there is one.
-    if [[ -f $real/.lima/hattr-vps/ssh.config ]]; then
+    # Its ~/.ssh/config knows the test server (the Lima VM hastr-vps), if there is one.
+    if [[ -f $real/.lima/hastr-vps/ssh.config ]]; then
       mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
-      { echo "# test server (Lima VM), from ~/.lima/hattr-vps/ssh.config"; sed -n '/^Host /,$p' "$real/.lima/hattr-vps/ssh.config"; } >"$HOME/.ssh/config"
+      { echo "# test server (Lima VM), from ~/.lima/hastr-vps/ssh.config"; sed -n '/^Host /,$p' "$real/.lima/hastr-vps/ssh.config"; } >"$HOME/.ssh/config"
       chmod 600 "$HOME/.ssh/config"
     fi
     nohup "$bin" >"$root/app.log" 2>&1 </dev/null &
     echo $! >"$root/pid"
-    echo "Fresh Hattr up (pid $(cat "$root/pid")); home $HOME"
+    echo "Fresh Hastr up (pid $(cat "$root/pid")); home $HOME"
     ;;
   hc) shift; exec hc "$@" ;;
   down)
     [[ -f $root/pid ]] && kill "$(cat "$root/pid")" 2>/dev/null || true
     hc server stop >/dev/null 2>&1 || true
     rm -rf "$root"
-    echo "Fresh Hattr is gone"
+    echo "Fresh Hastr is gone"
     ;;
   *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

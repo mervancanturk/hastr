@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# HATTR: installs ~/Applications/Hattr.app next to Herdr.app, never over it.
+# HATTR: installs ~/Applications/Hastr.app next to Herdr.app, never over it.
 # Own app home, own core session (machines/spaces separate from Herdr), own app id.
 [[ $(uname -s) == Darwin ]] || { echo 'This installer requires macOS.' >&2; exit 1; }
 cd "$(dirname "$0")/.."
@@ -12,57 +12,57 @@ HATTR_COMMIT=$(git rev-parse --short HEAD) HATTR_REPO=$PWD cargo +1.95.0 build -
 # hattr-link: herdr-core's --via for servers behind a hattr-gate (and the gate, for tests here).
 cargo +1.95.0 build --release -p hattr-tunnel
 
-app="$HOME/Applications/Hattr.app"
+app="$HOME/Applications/Hastr.app"
 # The name was HATTR.app: rename in place (macOS paths ignore case, so go via a temp name).
 if [[ -d "$HOME/Applications/HATTR.app" && $(basename "$(cd "$HOME/Applications" && ls -d [Hh][Aa][Tt][Tt][Rr].app)") == HATTR.app ]]; then
     mv "$HOME/Applications/HATTR.app" "$HOME/Applications/.hattr-rename.app"
     mv "$HOME/Applications/.hattr-rename.app" "$app"
-    rm -f "$app/Contents/MacOS/HATTR" "$app/Contents/MacOS/Hattr"
+    rm -f "$app/Contents/MacOS/HATTR" "$app/Contents/MacOS/Hastr"
 fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$HOME/.local/bin"
 # Replace atomically so installing does not interrupt a running Herdr.
-cp target/release/herdr-app "$app/Contents/MacOS/Hattr.new"
-mv -f "$app/Contents/MacOS/Hattr.new" "$app/Contents/MacOS/Hattr"
-chmod +x "$app/Contents/MacOS/Hattr"
+cp target/release/herdr-app "$app/Contents/MacOS/Hastr.new"
+mv -f "$app/Contents/MacOS/Hastr.new" "$app/Contents/MacOS/Hastr"
+chmod +x "$app/Contents/MacOS/Hastr"
 cp assets/icons/HATTR.icns "$app/Contents/Resources/HATTR.icns"
 
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-    <key>CFBundleExecutable</key><string>Hattr</string>
-    <key>CFBundleIdentifier</key><string>dev.hattr.app</string>
-    <key>CFBundleName</key><string>Hattr</string>
-    <key>CFBundleDisplayName</key><string>Hattr</string>
+    <key>CFBundleExecutable</key><string>Hastr</string>
+    <key>CFBundleIdentifier</key><string>dev.hastr.app</string>
+    <key>CFBundleName</key><string>Hastr</string>
+    <key>CFBundleDisplayName</key><string>Hastr</string>
     <key>CFBundleIconFile</key><string>HATTR</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.0.1</string>
     <key>CFBundleVersion</key><string>1</string>
-    <key>NSMicrophoneUsageDescription</key><string>Terminal programs running in Hattr can use the microphone, for example for voice input.</string>
-    <key>NSCameraUsageDescription</key><string>Terminal programs running in Hattr can use the camera.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Terminal programs running in Hattr can use AppleScript to control other apps.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Terminal programs running in Hastr can use the microphone, for example for voice input.</string>
+    <key>NSCameraUsageDescription</key><string>Terminal programs running in Hastr can use the camera.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Terminal programs running in Hastr can use AppleScript to control other apps.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>LSEnvironment</key><dict/></dict></plist>
 PLIST
 # Finder does not inherit a login shell's PATH; hc must still be discoverable.
-for kv in "HC_SESSION hattr" "HERDR_APP_HOME $HOME/.config/hattr-app" "HERDR_APP_ID hattr"; do
+for kv in "HC_SESSION hastr" "HERDR_APP_HOME $HOME/.config/hastr-app" "HERDR_APP_ID hastr"; do
   set -- $kv; /usr/libexec/PlistBuddy -c "Add :LSEnvironment:$1 string $2" "$app/Contents/Info.plist"
 done
 /usr/libexec/PlistBuddy -c "Add :LSEnvironment:PATH string $HOME/.local/bin:/opt/homebrew/bin:$PATH" "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 # A wrapper, not a link: started from a shell the binary would otherwise use
 # Herdr's own core session and app folder.
-rm -f "$HOME/.local/bin/hattr-app"
-cat > "$HOME/.local/bin/hattr-app" <<WRAP
+rm -f "$HOME/.local/bin/hastr-app"
+cat > "$HOME/.local/bin/hastr-app" <<WRAP
 #!/bin/sh
-export HC_SESSION=hattr HERDR_APP_HOME="\$HOME/.config/hattr-app" HERDR_APP_ID=hattr
-exec "$app/Contents/MacOS/Hattr" "\$@"
+export HC_SESSION=hastr HERDR_APP_HOME="\$HOME/.config/hastr-app" HERDR_APP_ID=hastr
+exec "$app/Contents/MacOS/Hastr" "\$@"
 WRAP
-chmod +x "$HOME/.local/bin/hattr-app"
+chmod +x "$HOME/.local/bin/hastr-app"
 for bin in hattr-link hattr-gate; do
   cp "target/release/$bin" "$HOME/.local/bin/.$bin.new"
   mv -f "$HOME/.local/bin/.$bin.new" "$HOME/.local/bin/$bin"
 done
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
-echo "Installed $app. Quit and reopen Hattr to use the new build."
+echo "Installed $app. Quit and reopen Hastr to use the new build."

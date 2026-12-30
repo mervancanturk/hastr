@@ -735,7 +735,7 @@ impl AppWindow {
         w.publish_layout_options();
         w.show_layout_notes(window, cx);
         if let Some((n, gone)) = missing {
-            let note = json!({ "title": format!("{n} needs mods that aren't here"), "body": format!("Showing Hattr instead. Missing: {}. Your {n} layout file is still there.", gone.join(", ")), "level": "info", "timeout": 12000 });
+            let note = json!({ "title": format!("{n} needs mods that aren't here"), "body": format!("Showing Hastr instead. Missing: {}. Your {n} layout file is still there.", gone.join(", ")), "level": "info", "timeout": 12000 });
             w.open_overlay(mods::new_overlay_id(), json!({ "kind": "toast", "notification": note }), window, cx);
         }
 
@@ -903,7 +903,7 @@ impl AppWindow {
                     if failures == 3 && let (Some(message), Some(id)) = (message, notice.as_ref()) {
                         if this.update_in(cx, |this, window, cx| {
                             this.open_overlay(id.clone(), json!({"kind":"toast", "notification":{
-                                "title":message, "body":"Hattr will reconnect automatically. Your last layout is kept.", "level":"warning"
+                                "title":message, "body":"Hastr will reconnect automatically. Your last layout is kept.", "level":"warning"
                             }}), window, cx);
                         }).is_err() { return; }
                     }
@@ -935,7 +935,7 @@ impl AppWindow {
         }
         let first_install = mods::shared("frame.welcomed").is_none();
         crate::update_notes::started(first_install);
-        // HATTR: setup (only this Mac, or servers too) isn't optional: until it
+        // HATTR: setup (only this device, or servers too) isn't optional: until it
         // has an answer the welcome opens at every start, also after updates.
         let setup_due = mods::shared("hattr.setup").and_then(|s| s.get("use").cloned()).is_none();
         if first_install || setup_due {
@@ -1419,7 +1419,7 @@ impl AppWindow {
     /// What installing layouts kept of the person's own, as toasts.
     fn show_layout_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for clone in mods::take_sync_notes() {
-            let n = json!({ "title": format!("Your edits are in {clone}"), "body": "Hattr's own layouts and mods can't be changed: clone one to make it yours.", "level": "info", "timeout": 12000 });
+            let n = json!({ "title": format!("Your edits are in {clone}"), "body": "Hastr's own layouts and mods can't be changed: clone one to make it yours.", "level": "info", "timeout": 12000 });
             self.open_overlay(mods::new_overlay_id(), json!({ "kind": "toast", "notification": n }), window, cx);
         }
     }
@@ -2893,7 +2893,7 @@ impl AppWindow {
             Some(slot) if slot.available => Ok(()),
             Some(slot) => Err(slot.error.clone().unwrap_or_else(|| "This machine's layout is unavailable. Try again when it reconnects.".into())),
             None => Err(match machine {
-                Some(m) => format!("Hattr has no machine called {m}. See hc machine ls; machines added with --temp stay out of Hattr."),
+                Some(m) => format!("Hastr has no machine called {m}. See hc machine ls; machines added with --temp stay out of Hastr."),
                 None => "This machine's layout is unavailable. Try again when it reconnects.".into(),
             }),
         }
@@ -3730,7 +3730,7 @@ impl AppWindow {
             "space.yayla" => {
                 let Some(id) = Self::owned(a, "id").or_else(|| self.model.active.clone()) else { return self.fail("no space to move") };
                 let Some(to) = Self::owned(a, "yayla").filter(|y| self.yayla.get(y).is_some()) else { return self.fail("space.yayla needs an existing yayla") };
-                // Picked on this Mac: shows there whatever its machine, and
+                // Picked on this device: shows there whatever its machine, and
                 // nothing is written to the machine.
                 if self.model.space(&id).is_none() { return self.fail(format!("no space {id:?}")) }
                 if let Err(e) = self.yayla.pick(&to, &id, true) { return self.fail(e); }
@@ -4130,7 +4130,7 @@ impl AppWindow {
                     Err(e) => return self.fail(format!("layout: {e}")),
                 };
                 if layout_sync::without_clicks(&self.chrome, &n) != self.chrome {
-                    return self.fail("Only supported click/look fields can change on Hattr's own layouts: clone one for other changes");
+                    return self.fail("Only supported click/look fields can change on Hastr's own layouts: clone one for other changes");
                 }
                 let mut state = layout_sync::State::between(&self.file_chrome, &n);
                 if n.look.theme == self.chrome.look.theme {
@@ -4195,7 +4195,7 @@ impl AppWindow {
             "layout.reset" => {
                 let name = Self::owned(a, "name").unwrap_or_else(|| self.layout_name.clone());
                 let Some((_, text)) = LAYOUTS.iter().find(|(n, _)| *n == name) else {
-                    return self.fail(format!("{name:?} isn't a layout Hattr ships"));
+                    return self.fail(format!("{name:?} isn't a layout Hastr ships"));
                 };
                 // Theirs is kept under a name nothing else has (never over an older one).
                 if layout_path(&name).exists() {
@@ -4344,14 +4344,14 @@ impl AppWindow {
                         Ok(true) => {}
                         Ok(false) => return self.fail("no update is ready yet"),
                         Err(error) => {
-                            let reason = format!("Couldn't replace Hattr's files: {error}.");
-                            return self.fail(if cfg!(windows) { format!("Close Hattr's terminals (or restart Windows) and try again. {reason}") } else { reason });
+                            let reason = format!("Couldn't replace Hastr's files: {error}.");
+                            return self.fail(if cfg!(windows) { format!("Close Hastr's terminals (or restart Windows) and try again. {reason}") } else { reason });
                         }
                     }
                     self.drain_documents(window, cx);
                 }
                 if !crate::update::relaunch() && !updating {
-                    return self.fail("cannot restart Hattr; close and reopen it to switch");
+                    return self.fail("cannot restart Hastr; close and reopen it to switch");
                 }
                 cx.quit();
             }
@@ -4749,7 +4749,7 @@ impl AppWindow {
             Request::Run { name, args } => self.run(&name, args, window, cx),
             Request::OpenOverlay { id, spec } => self.open_overlay(id, spec, window, cx),
             Request::CloseOverlay { id } => self.close_overlay(&id, window, cx),
-            Request::SetWindowTitle(title) => window.set_window_title(title.as_deref().unwrap_or("Hattr")),
+            Request::SetWindowTitle(title) => window.set_window_title(title.as_deref().unwrap_or("Hastr")),
             Request::SetBadge(text) => crate::badge::set(text.as_deref()),
             Request::Refresh => self.refresh_mods(cx),
             Request::Control { cmd, reply } => {
@@ -5515,7 +5515,7 @@ impl AppWindow {
                 .text_xs()
                 .text_color(c("blocked"))
                 .overflow_y_scroll()
-                .child(format!("{} did not load:\n\n{}\n\nFix the files; Hattr retries on save.", inst.name, error.as_deref().unwrap_or("?")))
+                .child(format!("{} did not load:\n\n{}\n\nFix the files; Hastr retries on save.", inst.name, error.as_deref().unwrap_or("?")))
                 .into_any_element(),
             None => div().into_any_element(),
         }
@@ -5909,14 +5909,14 @@ impl Element for OverlaySlot {
 const UPDATE_PILL_HEIGHT: f32 = 34.0;
 
 impl AppWindow {
-    /// "Hattr 0.2.0 is ready · Restart": the frame's, so no layout or mod can hide it.
+    /// "Hastr 0.2.0 is ready · Restart": the frame's, so no layout or mod can hide it.
     /// What's waiting, in words: the pill shows it until clicked or dismissed.
     fn update_label() -> Option<String> {
         let core = crate::update::core();
         let core = core.ready.filter(|_| !core.updating && core.managed.is_none());
         match (crate::update::ready(), core) {
-            (Some(a), Some(c)) => Some(format!("Hattr {a} and herdr-core {c} are ready")),
-            (Some(a), None) => Some(format!("Hattr {a} is ready")),
+            (Some(a), Some(c)) => Some(format!("Hastr {a} and herdr-core {c} are ready")),
+            (Some(a), None) => Some(format!("Hastr {a} is ready")),
             (None, Some(c)) => Some(format!("herdr-core {c} is ready")),
             (None, None) => None,
         }
@@ -5926,7 +5926,7 @@ impl AppWindow {
         let app_version = crate::update::ready();
         let app_ready = app_version.is_some();
         let success = self.update_ready.is_none() && self.update_success;
-        let label = self.update_ready.clone().or_else(|| success.then(|| format!("Updated to Hattr {}", crate::update_notes::HATTR_VERSION)))?;
+        let label = self.update_ready.clone().or_else(|| success.then(|| format!("Updated to Hastr {}", crate::update_notes::HATTR_VERSION)))?;
         let dismissal = app_version.map(|v| format!("app:{v}")).unwrap_or_else(|| label.clone());
         if self.update_dismissed.as_ref() == Some(&dismissal) { return None; }
         let pill = div()
@@ -9384,7 +9384,7 @@ export default class Probe extends View {
             cx.window_title()
         };
         assert_eq!(title(json!("acorn"), cx).as_deref(), Some("acorn"));
-        assert_eq!(title(json!(null), cx).as_deref(), Some("Hattr"));
+        assert_eq!(title(json!(null), cx).as_deref(), Some("Hastr"));
     }
 
     include!("window/pane_size_tests.rs");

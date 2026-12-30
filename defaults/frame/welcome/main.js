@@ -7,8 +7,8 @@ import { Setup, setup, remote } from "./setup.js";
 
 const I = (name) => `frame/welcome/${name}.svg`;
 const W = (name) => `mods/workspace-chrome/${name}.svg`;
-// HATTR: the app home differs per install (~/.config/hattr-app).
-const ask = () => `Read ${appHome().replace(home(), "~")}/AGENTS.md, then tell me what you can change in Hattr.`;
+// HATTR: the app home differs per install (~/.config/hastr-app).
+const ask = () => `Read ${appHome().replace(home(), "~")}/AGENTS.md, then tell me what you can change in Hastr.`;
 const APPEARANCES = [
   [null, "System"],
   ["light", "Light"],
@@ -361,11 +361,11 @@ export default class Welcome extends View {
   pageOne(t) {
     return v_flex()
       .gap(18)
-      .child(this.title(t, "Hattr runs your terminals in the background", "The terminals and agents you open here don't live in this window. They run in herdr-core, a small background program on your computer. Close Hattr, update it, or let it crash, and your agents keep working. Open it again and everything is where you left it, as long as the computer is on."))
+      .child(this.title(t, "Hastr runs your terminals in the background", "The terminals and agents you open here don't live in this window. They run in herdr-core, a small background program on your computer. Close Hastr, update it, or let it crash, and your agents keep working. Open it again and everything is where you left it, as long as the computer is on."))
       .child(this.feature(t, "bot", "Agents tell you when they need you", "A ring while one works, \u201cNeeds you\u201d when it asks something, a sound when it finishes."))
       .child(this.feature(t, "messages", "Agents can start helpers", "They show up under the agent that started them. Click one to watch it."))
       .child(this.feature(t, "layers", "Your other machines, in the same window", "A server or a Mac mini runs its own herdr-core, so its agents keep going even while this laptop sleeps."))
-      .child(this.feature(t, "layers", "Servers that stay closed", "Hattr reaches your servers through your own Cloudflare account. Nothing on them is open to the internet, not even ssh. Herdr needs ssh open."))
+      .child(this.feature(t, "layers", "Servers that stay closed", "Hastr reaches your servers through your own Cloudflare account. Nothing on them is open to the internet, not even ssh. Herdr needs ssh open."))
       .child(this.feature(t, "folder", "Yaylas: one window, separate worlds", "A yayla holds its own spaces and machines: work, personal, a client. Switch with \u2318\u2303 1\u20139 or the names beside Files and Changes; a red count shows which one needs you. Click the shown yayla's name to give it a color and an icon."))
       .child(div().h(1).bg(t.border))
       .child(h_flex().gap(10).items_center().child(div().w(84).text_size(13).text_color(t.muted).child("Appearance")).child(this.segment(t, APPEARANCES, this.appearance, (v, cx) => this.setAppearance(v, cx))))
@@ -375,20 +375,20 @@ export default class Welcome extends View {
   // HATTR: the setup pages.
   pageUse(t) {
     return v_flex().gap(18)
-      .child(this.title(t, "How will you use Hattr?", "Hattr is Herdr with yaylas and servers that stay closed. Pick one; the next steps follow from it."))
+      .child(this.title(t, "How will you use Hastr?", "Hastr is Herdr with yaylas and servers that stay closed. Pick one; the next steps follow from it."))
       .child(this.setup.useChoice(t, (text) => this.para(t, text)));
   }
 
   pageNeeds(t) {
     return v_flex().gap(18)
-      .child(this.title(t, "What Hattr needs for your servers", "Hattr sets up each server through your own Cloudflare account: a tunnel goes out from the server, so nothing on it has to be open. Install what's missing here, in order."))
+      .child(this.title(t, "What Hastr needs for your servers", "Hastr sets up each server through your own Cloudflare account: a tunnel goes out from the server, so nothing on it has to be open. Install what's missing here, in order."))
       .child(this.setup.needs(t))
-      .child(this.para(t, "Why Cloudflare? Its tunnel lets the server dial out, and the free plan covers it, with no domain. Hattr encrypts end to end on top, so Cloudflare carries bytes it can't read."));
+      .child(this.para(t, "Why Cloudflare? Its tunnel lets the server dial out, and the free plan covers it, with no domain. Hastr encrypts end to end on top, so Cloudflare carries bytes it can't read."));
   }
 
   pageHerdr(t) {
     return v_flex().gap(18)
-      .child(this.title(t, "Herdr is on this Mac", "Hattr runs next to it, with its own settings and its own herdr-core session: the two never touch each other's spaces."))
+      .child(this.title(t, "Herdr is on this device", "Hastr runs next to it, with its own settings and its own herdr-core session: the two never touch each other's spaces."))
       .child(this.comingFromHerdr(t));
   }
 
@@ -409,7 +409,7 @@ export default class Welcome extends View {
   pageTwo(t) {
     return v_flex()
       .gap(18)
-      .child(this.title(t, "Add your servers", "Set a server up from zero (Hattr uses ssh once, then it can be closed), or add one from the .hattr file it gave you. Each shows in the sidebar with its own spaces."))
+      .child(this.title(t, "Add your servers", "Set a server up from zero (Hastr uses ssh once, then it can be closed), or add one from the .hattr file it gave you. Each shows in the sidebar with its own spaces."))
       .child(
         v_flex()
           .rounded(12)
@@ -498,7 +498,7 @@ export default class Welcome extends View {
     if (shared("workspace.panels") === undefined || shared("workspace.panels") === null) setShared("workspace.panels", []);
     return v_flex()
       .gap(14)
-      .child(this.title(t, "Choose your panels", "Hattr comes with a couple of panels. Turn one on and it appears beside your terminals. Drag this window aside to see it. Later, the buttons in the tab bar open and close them."))
+      .child(this.title(t, "Choose your panels", "Hastr comes with a couple of panels. Turn one on and it appears beside your terminals. Drag this window aside to see it. Later, the buttons in the tab bar open and close them."))
       .children(PANELS.map((p) => this.panelCard(t, p)))
       .child(
         h_flex()
@@ -602,7 +602,7 @@ export default class Welcome extends View {
           .border_b(1)
           .border_color(t.border)
           .child(image("frame/welcome/herdr.png").w(24).h(24).rounded(6).flex_none())
-          .child(div().text_size(14).font_semibold().text_color(t.foreground).child("Welcome to Hattr"))
+          .child(div().text_size(14).font_semibold().text_color(t.foreground).child("Welcome to Hastr"))
           .child(div().px(6).py(0.5).rounded(5).border_1().border_color(t.input).text_color(t.muted).text_size(10.5).font_semibold().child("BETA"))
           .child(div().flex_1())
           .child(div().text_size(11.5).text_color(t.dim).child("Drag to move"))

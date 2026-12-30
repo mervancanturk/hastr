@@ -14,7 +14,7 @@ const BASH = "C:\\Program Files\\Git\\bin\\bash.exe";
 const root = await mkdtemp(join(tmpdir(), "hattr win "));
 afterAll(() => rm(root, { recursive: true, force: true }));
 
-// A Hattr files folder with both links, and the Git tools that differ from macOS.
+// A Hastr files folder with both links, and the Git tools that differ from macOS.
 async function world(platform: "windows" | "macos") {
   const dir = await mkdtemp(join(root, `${platform}-`));
   const repo = join(dir, "hattr-files");
@@ -116,7 +116,7 @@ test("the welcome on Windows takes Git for Windows and installs Node with winget
   const exec = async (bin: string, args: string[] = []) => {
     calls.push([bin, args]);
     if (bin === "sh") throw new Error("not found");
-    if (bin === "where") return { code: 1, stdout: "", stderr: "" }; // not on Hattr's (older) PATH yet
+    if (bin === "where") return { code: 1, stdout: "", stderr: "" }; // not on Hastr's (older) PATH yet
     if (bin === BASH && args[1] === "uname -s") return { code: 0, stdout: "MINGW64_NT-10.0\n" };
     if (bin === BASH) return { code: 1, stdout: "", stderr: "" }; // no npx yet
     return { code: 0, stdout: "", stderr: "" };
