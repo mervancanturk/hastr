@@ -1,7 +1,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Popup } from "gpui-base";
 import { MONO } from "../ui.js";
-import { hc, exec, run, updates, settings, shared, openOverlay, window } from "herdr";
+import { hc, exec, machines, run, updates, settings, shared, openOverlay, window } from "herdr";
 
 async function herdCommand(args) {
   const r = await hc(["--json", ...args]);
@@ -190,6 +190,7 @@ export const herdPage = {
     const state = String(m.state ?? "unknown").replace(/[_-]/g, " ");
     const color = ["connected", "online"].includes(m.state) ? t.ansi2 : ["connecting", "reconnecting"].includes(m.state) ? t.working : t.blocked;
     const result = this.machineResults[m.name];
+    const off = Boolean(machines().find(x => x.name === m.name)?.disabled);
     const members = herdEnabled() ? this.herd?.members ?? [] : [];
     const shadow = m.shadows_network && members.find(member => member.name === m.shadows_network);
     const controls = h_flex().max_w_full().flex_wrap().gap(6).items_center();
@@ -207,6 +208,8 @@ export const herdPage = {
       if (this.olderCore(m.version, localVersion)) controls.child(this.button(t, `st-m-update-${m.name}`, "Update", (_e, cx) => this.machineAction(m.name, "update", cx)));
       // HATTR: agent CLIs and skills for a Linux server (server-tools).
       if (m.target && !/^(local|localhost)$/.test(m.name)) controls.child(this.button(t, `st-m-tools-${m.name}`, "Tools", () => run("mod.open", { name: "server-tools", props: { machine: m.name } })));
+      // HATTR: turn a machine off on this device (hidden everywhere, not synced) without forgetting it.
+      controls.child(this.button(t, `st-m-off-${m.name}`, off ? "Turn on" : "Turn off", () => run(off ? "machine.enable" : "machine.disable", { name: m.name })));
       for (const [action, label] of [["rename", "Rename"], ["rm", "Remove"]]) {
         if (action === "rm" && (shadow || edit?.action === "rm")) continue;
         controls.child(this.button(t, `st-m-${action}-${m.name}`, label, (_e, cx) => {
@@ -228,12 +231,12 @@ export const herdPage = {
           .child(h_flex().gap(6).items_center()
             .child(div().text_size(13.5).font_medium().text_color(t.foreground).child(m.name))
             .child(this.pill(t, "SSH")))
-          .child(div().text_size(12).line_height("17px").text_color(t.muted).child(`${this.reach(m)}${shadow ? " · Also in your herd" : ""} · ${state} · ${m.version ? `hc ${m.version}` : "hc version unknown"}`)))
+          .child(div().text_size(12).line_height("17px").text_color(t.muted).child(`${this.reach(m)}${shadow ? " · Also in your herd" : ""}${off ? " · Turned off on this device" : ""} · ${state} · ${m.version ? `hc ${m.version}` : "hc version unknown"}`)))
         .when(m.keeps_running_after_logout === false, el => el.child(div().id(`st-m-logout-${m.name}`)
           .text_color(t.danger).cursor_pointer().tooltip("Agents stop when you disconnect. Click for the fix.")
           .on_click(() => this.openMachineAdd("ssh")).child("⚠")))
         .child(controls.flex_none())
-        .child(div().w(7).h(7).flex_none().rounded(4).bg(color)));
+        .child(div().w(7).h(7).flex_none().rounded(4).bg(off ? t.dim : color)));
     if (m.state === "needs_login") {
       const command = `hc machine login ${m.name}`;
       row.child(v_flex().gap(5)

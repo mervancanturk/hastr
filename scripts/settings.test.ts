@@ -121,6 +121,7 @@ mock.module("herdr", () => ({
   unavailableLayoutOptions: () => unavailable,
   shared: (key: string) => key === "herd.enabled" ? herdEnabled : shown.name,
   pickFiles: async () => null, pickFolder: async () => null, // HATTR: machine-add/cloud.js imports them
+  machines: () => [], // HATTR: the Machines page reads which are turned off
   home: () => "/home", appHome: () => "/home", setShared: () => {},
   yaylas: () => [], // HATTR: one yayla, so no yayla scope in Settings
   notify: (n: any) => { disk.toasts.push(n); },

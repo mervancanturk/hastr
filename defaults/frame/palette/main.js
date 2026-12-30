@@ -364,7 +364,7 @@ export default class Palette extends View {
       }
     }
     for (const y of yaylas()) {
-      if (y.current || !words.every((w) => y.name.toLowerCase().includes(w))) continue;
+      if (y.current || y.disabled || !words.every((w) => y.name.toLowerCase().includes(w))) continue;
       out.push({ id: `yayla:${y.id}`, title: `Show yayla ${y.name}`, group: "Yayla", name: "yayla.select", args: { id: y.id }, words: "", owner: null });
     }
     return out.slice(0, 40);

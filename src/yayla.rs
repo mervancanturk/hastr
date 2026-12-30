@@ -71,6 +71,14 @@ pub struct Yayla {
     /// whole. Each one's spaces become picks the first time they are seen.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub claim: BTreeSet<String>,
+    /// Turned off: not on the rail, skipped by next/prev and the number keys;
+    /// its picks are kept but its spaces show in Herdr until it is turned on.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub disabled: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 fn yes() -> bool {
@@ -90,6 +98,7 @@ impl Yayla {
             machines: BTreeSet::new(),
             picked: BTreeSet::new(),
             claim: BTreeSet::new(),
+            disabled: false,
         }
     }
 
@@ -152,6 +161,10 @@ pub struct Book {
     /// one someone took out of every yayla stays out.
     #[serde(default)]
     seen: BTreeSet<String>,
+    /// Machines turned off on this device: nothing of theirs shows, and their
+    /// pairing and settings stay. (Their yayla picks are kept too.)
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    off: BTreeSet<String>,
 }
 
 impl Book {
@@ -163,6 +176,7 @@ impl Book {
             current: HERDR_ID.into(),
             default: HERDR_ID.into(),
             seen: machines.into_iter().map(str::to_owned).collect(),
+            off: BTreeSet::new(),
             yaylas: vec![Yayla::herdr()],
         }
     }
@@ -220,27 +234,81 @@ impl Book {
     // ---- switching ----
 
     pub fn select(&mut self, id: &str) -> bool {
-        if self.get(id).is_none() || self.current == id {
+        if self.get(id).is_none_or(|y| y.disabled) || self.current == id {
             return false;
         }
         self.current = id.to_owned();
         true
     }
 
-    /// 0-based (`yayla.select:1` is index 0).
+    /// The yaylas that are turned on, in rail order.
+    pub fn enabled(&self) -> impl Iterator<Item = &Yayla> {
+        self.yaylas.iter().filter(|y| !y.disabled)
+    }
+
+    /// 0-based among the enabled yaylas (`yayla.select:1` is index 0): the
+    /// number keys count what the rail shows.
     pub fn select_index(&mut self, index: usize) -> bool {
-        match self.yaylas.get(index).map(|y| y.id.clone()) {
-            Some(id) => self.select(&id),
-            None => false,
-        }
+        let id = self.enabled().nth(index).map(|y| y.id.clone());
+        id.is_some_and(|id| self.select(&id))
+    }
+
+    /// The id at a 1-based position among the enabled yaylas.
+    pub fn enabled_id(&self, position: usize) -> Option<String> {
+        self.enabled().nth(position.checked_sub(1)?).map(|y| y.id.clone())
     }
 
     pub fn step(&mut self, delta: isize) -> bool {
-        let n = self.yaylas.len() as isize;
+        let ids: Vec<String> = self.enabled().map(|y| y.id.clone()).collect();
+        let n = ids.len() as isize;
         if n < 2 {
             return false;
         }
-        self.select_index((self.current_index() as isize + delta).rem_euclid(n) as usize)
+        let at = ids.iter().position(|id| *id == self.current).unwrap_or(0) as isize;
+        self.select(&ids[(at + delta).rem_euclid(n) as usize])
+    }
+
+    /// Move a yayla to a 0-based place in the rail order (clamped). True if it moved.
+    pub fn move_to(&mut self, id: &str, to: usize) -> Result<bool, String> {
+        let from = self.index(id).ok_or_else(|| format!("no yayla {id}"))?;
+        let to = to.min(self.yaylas.len() - 1);
+        if from == to {
+            return Ok(false);
+        }
+        let y = self.yaylas.remove(from);
+        self.yaylas.insert(to, y);
+        Ok(true)
+    }
+
+    /// Turn a yayla off or on. Herdr always stays on; turning off the shown
+    /// one shows Herdr. Nothing closes and no pick is lost.
+    pub fn set_disabled(&mut self, id: &str, disabled: bool) -> Result<(), String> {
+        if disabled && id == HERDR_ID {
+            return Err("the Herdr yayla can't be turned off".into());
+        }
+        self.get_mut(id)?.disabled = disabled;
+        if disabled && self.current == id {
+            self.current = self.default.clone();
+        }
+        Ok(())
+    }
+
+    pub fn machine_off(&self, machine: &str) -> bool {
+        self.off.contains(machine)
+    }
+
+    /// Turn a machine off or on. True if that changed anything.
+    pub fn set_machine_off(&mut self, machine: &str, off: bool) -> bool {
+        if off { self.off.insert(machine.to_owned()) } else { self.off.remove(machine) }
+    }
+
+    /// A space of a machine that is turned off.
+    pub fn hides(&self, space: &Space) -> bool {
+        space.machine.as_deref().is_some_and(|m| self.off.contains(m))
+    }
+
+    pub fn off_machines(&self) -> &BTreeSet<String> {
+        &self.off
     }
 
     // ---- editing ----
@@ -313,8 +381,8 @@ impl Book {
         let yayla = self.get(id).expect("checked above");
         if yayla.is_herdr() {
             // Only its look changes: it shows the leftovers, whatever it says.
-            (next.label, next.short, next.local, next.machines) =
-                (yayla.label.clone(), yayla.short.clone(), yayla.local, yayla.machines.clone());
+            (next.label, next.short, next.local, next.machines, next.disabled) =
+                (yayla.label.clone(), yayla.short.clone(), yayla.local, yayla.machines.clone(), false);
         } else if self.name_taken(&next.label, Some(id)) {
             return Err(format!("there is already a yayla called {}", next.label.trim()));
         }
@@ -417,7 +485,7 @@ impl Book {
                     serde_json::json!({
                         "id": y.id, "index": i + 1, "name": y.label, "short": y.short, "color": y.color, "icon": y.icon,
                         "local": y.local, "machines": y.machines, "picked": y.picked, "spaces": n,
-                        "current": y.id == self.current, "default": y.id == self.default, "herdr": y.is_herdr(),
+                        "current": y.id == self.current, "default": y.id == self.default, "herdr": y.is_herdr(), "disabled": y.disabled,
                     })
                 })
                 .collect(),
@@ -442,7 +510,7 @@ impl Book {
 
     /// The yayla that picked this space, if one did.
     fn picked_by(&self, space: &Space) -> Option<&Yayla> {
-        self.yaylas.iter().find(|y| y.picked.contains(&space.id))
+        self.yaylas.iter().find(|y| !y.disabled && y.picked.contains(&space.id))
     }
 
     /// Pick a space into a yayla (it leaves any other that picked it), or
@@ -462,12 +530,19 @@ impl Book {
     /// The yayla a space is tagged with (by an older build), if it exists.
     fn tagged(&self, space: &Space) -> Option<&Yayla> {
         let id = space.rest.get(SPACE_FIELD)?.as_str()?;
-        self.get(id)
+        self.get(id).filter(|y| !y.disabled)
     }
 
     /// Whether a yayla shows a space: the one that picked it (or, from an
     /// older build, tagged it), else Herdr. One space, one yayla.
     pub fn shows_in(&self, y: &Yayla, space: &Space) -> bool {
+        // A machine turned off shows nowhere.
+        if space.machine.as_deref().is_some_and(|m| self.off.contains(m)) {
+            return false;
+        }
+        if y.disabled {
+            return false;
+        }
         if let Some(p) = self.picked_by(space) {
             return p.id == y.id;
         }
@@ -531,6 +606,9 @@ impl Book {
         if !ids.contains(self.current.as_str()) || !ids.contains(self.default.as_str()) {
             return Err("yayla.json names a yayla it doesn't hold".into());
         }
+        if self.yaylas.iter().any(|y| y.disabled && y.is_herdr()) {
+            return Err("yayla.json turns off the Herdr yayla".into());
+        }
         Ok(())
     }
 
@@ -574,6 +652,9 @@ fn load_from(path: &Path) -> Result<Option<Book>, String> {
         }
         book.version = VERSION;
         migrated = true;
+    }
+    if book.get(&book.current).is_none_or(|y| y.disabled) {
+        book.current = book.default.clone();
     }
     book.check()?;
     if migrated {
@@ -673,6 +754,91 @@ mod tests {
         let mut s = space(sp, None);
         s.rest.insert(SPACE_FIELD.into(), id.into());
         s
+    }
+
+    #[test]
+    fn yaylas_move_and_the_number_keys_follow_the_order() {
+        let mut book = Book::initial([]);
+        let (a, b, c) = (book.add("A").unwrap(), book.add("B").unwrap(), book.add("C").unwrap());
+        let order = |book: &Book| book.yaylas().iter().map(|y| y.label.clone()).collect::<Vec<_>>();
+        assert_eq!(order(&book), ["Herdr", "A", "B", "C"]);
+        assert_eq!(book.move_to(&c, 1), Ok(true));
+        assert_eq!(order(&book), ["Herdr", "C", "A", "B"]);
+        assert_eq!(book.move_to(&c, 1), Ok(false));
+        // Past the end clamps; an unknown id is an error.
+        assert_eq!(book.move_to(&c, 99), Ok(true));
+        assert_eq!(order(&book), ["Herdr", "A", "B", "C"]);
+        assert!(book.move_to("nope", 0).is_err());
+        // Key 2 is whichever yayla is second now.
+        book.move_to(&b, 1).unwrap();
+        assert!(book.select_index(1));
+        assert_eq!(book.current_id(), b);
+        // The order survives a save and a load.
+        let dir = std::env::temp_dir().join(format!("hastr-yayla-move-{}", fresh_id()));
+        let file = dir.join("yayla.json");
+        book.save_to(&file).unwrap();
+        let loaded = load_from(&file).unwrap().unwrap();
+        assert_eq!(order(&loaded), ["Herdr", "B", "A", "C"]);
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = a;
+    }
+
+    #[test]
+    fn a_disabled_yayla_leaves_the_rail_keys_and_stepping_but_keeps_its_picks() {
+        let mut book = Book::initial([]);
+        let (a, b) = (book.add("A").unwrap(), book.add("B").unwrap());
+        let mine = space("mine", None);
+        book.pick(&a, &mine.id, true).unwrap();
+        book.select(&a);
+        book.set_disabled(&a, true).unwrap();
+        // The shown one turned off: Herdr shows; its space falls to Herdr meanwhile.
+        assert_eq!(book.current_id(), HERDR_ID);
+        assert_eq!(book.yayla_of(&mine), HERDR_ID);
+        assert!(book.shows(&mine));
+        assert!(!book.select(&a));
+        // Number keys and next/prev skip it: 2 is B.
+        assert!(book.select_index(1));
+        assert_eq!(book.current_id(), b);
+        assert!(!book.select_index(2));
+        assert!(book.step(1));
+        assert_eq!(book.current_id(), HERDR_ID);
+        assert!(book.step(-1));
+        assert_eq!(book.current_id(), b);
+        // Herdr can't be turned off; turning A on returns its space.
+        assert!(book.set_disabled(HERDR_ID, true).is_err());
+        book.set_disabled(&a, false).unwrap();
+        assert_eq!(book.yayla_of(&mine), a);
+        assert_eq!(book.counts([&mine]), vec![0, 1, 0]);
+        // A disabled yayla survives a save and a load.
+        book.set_disabled(&b, true).unwrap();
+        let dir = std::env::temp_dir().join(format!("hastr-yayla-off-{}", fresh_id()));
+        let file = dir.join("yayla.json");
+        book.save_to(&file).unwrap();
+        assert!(load_from(&file).unwrap().unwrap().get(&b).unwrap().disabled);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_machine_turned_off_shows_nowhere_and_keeps_its_picks() {
+        let mut book = Book::initial(["box"]);
+        let a = book.add("A").unwrap();
+        let (here, there) = (space("here", None), space("there", Some("box")));
+        book.pick(&a, &there.id, true).unwrap();
+        assert!(book.set_machine_off("box", true));
+        assert!(!book.set_machine_off("box", true));
+        assert!(book.hides(&there) && !book.hides(&here));
+        assert_eq!(book.counts([&here, &there]), vec![1, 0]);
+        assert!(!book.shows(&there));
+        // Turning it on gives the space back to the yayla that picked it.
+        book.set_machine_off("box", false);
+        assert_eq!(book.counts([&here, &there]), vec![1, 1]);
+        // Saved with the book.
+        book.set_machine_off("box", true);
+        let dir = std::env::temp_dir().join(format!("hastr-machine-off-{}", fresh_id()));
+        let file = dir.join("yayla.json");
+        book.save_to(&file).unwrap();
+        assert!(load_from(&file).unwrap().unwrap().machine_off("box"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

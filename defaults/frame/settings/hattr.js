@@ -2,9 +2,9 @@
 // upstream merges stay small: a yayla's own settings, how a machine is
 // reached, and Hastr's own updates row.
 
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { appHome, exec, run, yaylas } from "herdr";
+import { appHome, exec, openOverlay, run, yaylas } from "herdr";
 import { MONO } from "./ui.js";
 
 // Only Look, Keyboard and Alerts have a yayla's own settings.
@@ -68,6 +68,45 @@ export const hattrSettings = {
     if (this.section === "machines" && yaylas().length > 1) return div().text_size(11.5).text_color(t.dim)
       .child("Machines are shared by every yayla. Which ones a yayla shows: click its name in the tab bar.");
     return null;
+  },
+
+  // HATTR: every yayla, the ones turned off too: order, on/off, edit, remove.
+  yaylas(t, cx) {
+    const list = yaylas();
+    const dialog = (id) => openOverlay({ mod: "yayla", kind: "dialog", width: 440, props: { part: "dialog", id } });
+    const mark = (y) => (y.icon ?? "").startsWith("lucide:")
+      ? svg(`mods/yayla/icons/${y.icon.slice(7)}.svg`).size(15).flex_none().text_color(y.color ?? t.dim)
+      : div().size(10).flex_none().rounded_full().bg(y.color ?? t.dim);
+    const rows = list.map((y, i) => {
+      const confirming = this.yaylaRemoving === y.id;
+      const controls = h_flex().gap(6).items_center().flex_wrap().justify_end()
+        .child(this.button(t, `st-y-up-${y.id}`, "↑", i > 0 ? () => run("yayla.move", { id: y.id, by: -1 }) : null))
+        .child(this.button(t, `st-y-down-${y.id}`, "↓", i < list.length - 1 ? () => run("yayla.move", { id: y.id, by: 1 }) : null))
+        .when(!y.herdr, (el) => el.child(this.button(t, `st-y-off-${y.id}`, y.disabled ? "Turn on" : "Turn off",
+          () => run(y.disabled ? "yayla.enable" : "yayla.disable", { id: y.id }))))
+        .child(this.button(t, `st-y-edit-${y.id}`, "Edit", () => dialog(y.id)))
+        .when(!y.herdr, (el) => el.child(this.button(t, `st-y-rm-${y.id}`, "Remove", (_e, cx) => { this.yaylaRemoving = y.id; cx.notify(); }, "danger")));
+      const row = v_flex().w_full().px(16).py(10).gap(8)
+        .child(h_flex().gap(12).items_center().flex_wrap()
+          .child(mark(y))
+          .child(v_flex().flex_grow(1).flex_basis(130).min_w(0).gap(2)
+            .child(h_flex().gap(6).items_center()
+              .child(div().text_size(13.5).font_medium().text_color(y.disabled ? t.dim : t.foreground).child(y.name))
+              .when(y.disabled, (el) => el.child(this.pill(t, "OFF"))))
+            .child(div().text_size(12).text_color(t.muted)
+              .child(`${y.spaces} space${y.spaces === 1 ? "" : "s"}${y.herdr ? " · shows every space nobody picked" : ""}${y.disabled ? " · its spaces show in Herdr until it is turned on" : ""}`)))
+          .child(controls));
+      if (confirming) row.child(this.confirmStrip(t, `st-y-rm-${y.id}-strip`,
+        `Remove ${y.name}? Its spaces go back to Herdr. Nothing is closed.`,
+        (_e, cx) => { this.yaylaRemoving = null; cx.notify(); },
+        (_e, cx) => { this.yaylaRemoving = null; run("yayla.remove", { id: y.id }); cx.notify(); }));
+      return row;
+    });
+    return v_flex().gap(10)
+      .child(div().text_size(12).line_height("17px").text_color(t.muted)
+        .child("A yayla groups spaces. Turned-off yaylas leave the tab bar and the number keys; nothing is closed and they can be turned on here."))
+      .child(v_flex().w_full().rounded(10).border_1().border_color(t.subtleBorder).bg(t.panel ?? t.control).children(rows))
+      .child(h_flex().child(this.button(t, "st-y-new", "New yayla", () => openOverlay({ mod: "yayla", kind: "dialog", width: 440, props: { part: "dialog", id: null } }))));
   },
 
   // How a machine is reached; through a hattr-gate is a Hastr core.

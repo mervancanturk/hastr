@@ -13,7 +13,7 @@ const turnsOn = (y, name) => name === null ? y.local : y.machines.includes(name)
 const inYayla = name => {
   const list = yaylas();
   const y = list.find(y => y.current);
-  if (y?.herdr) return !list.some(o => !o.herdr && turnsOn(o, name));
+  if (y?.herdr) return !list.some(o => !o.herdr && !o.disabled && turnsOn(o, name));
   return !y || turnsOn(y, name);
 };
 const yaylaCount = () => yaylas().length;

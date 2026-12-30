@@ -154,7 +154,7 @@ export interface SpaceInfo {
 
 /** Machines' layout documents on this connection. Null names this computer.
  * Loading ends after the first read, including failures; unavailable includes offline cores. */
-export function machines(): { name: string | null; layout: "loading" | "ready" | "unavailable" }[];
+export function machines(): { name: string | null; layout: "loading" | "ready" | "unavailable"; /** Turned off on this device (`machine.disable`). */ disabled: boolean }[];
 
 /** Spaces in order. Mods re-render when they change. */
 export function spaces(): SpaceInfo[];
@@ -162,8 +162,10 @@ export function spaces(): SpaceInfo[];
 /** HATTR: a yayla groups spaces and machines; a screen shows one at a time. */
 export interface YaylaInfo {
   id: string;
-  /** 1 = first, as `yayla.select:N` counts. */
+  /** Place in the whole list, 1 = first (turned-off yaylas count; `yayla.select:N` counts only the ones turned on). */
   index: number;
+  /** Turned off (`yayla.disable`): not on the rail. */
+  disabled: boolean;
   name: string;
   /** 1 to 3 characters for the rail. */
   short: string;

@@ -789,13 +789,13 @@ The main ones:
   space lists, numbers and `space.next`/`space.prev` count only its spaces.
   `yayla.list`, `yayla.new {name?, color?, icon?, local?, machines?, picked?, take?, focus?}` (`take`: machines whose spaces it picks as they load) (at most 10, unique names up to 10 characters; it answers `{yayla: id}`), `yayla.select {index | id}`,
   `yayla.next`, `yayla.prev`, `yayla.edit {id?, name?, short?, color?, icon?, local?}`,
-  `yayla.remove {id}`, `yayla.machine {id?,
+  `yayla.remove {id}`, `yayla.move {id?, to | by}` (to: a place, 1 = first; by: -1 earlier, 1 later; the number keys follow the order), `yayla.disable {id}` / `yayla.enable {id}` (off the rail, skipped by next/prev and the number keys, nothing closes; its spaces show in Herdr meanwhile; Herdr can't be turned off), `machine.disable {name}` / `machine.enable {name}` (this device only: the machine's spaces and agents hide everywhere and it stops syncing, pairing and settings stay; `yayla.machine` only hides it in one yayla), `yayla.machine {id?,
   machine, shown}`, `space.yayla {id?, yayla}`. A new space joins the shown yayla.
   A yayla shows only the spaces picked into it (and made in it): one space, one
   yayla. Its machines (`yayla.machine`, `local`) are where it picks from.
   The yayla `herdr` is always there: it can't be removed or renamed, shows every
   space no other yayla picked (so none gets lost), and raises no badge.
-  Mods read `yaylas()`; the `yayla` mod is the rail on the right (`cmd-ctrl-1..9` on macOS; `ctrl-alt-1..9`, `ctrl-alt-pageup`/`pagedown` elsewhere). `yayla.pick --space <id> --picked true` puts one space (any machine) in a yayla, shown only there; `yaylaSpaces()` lists every space with the yaylas showing it. Each yayla's own settings are `yaylas/<id>.json` over settings.json, key by key (machines are shared). `yayla.import` opens "Import from Herdr": it reads Herdr on this Mac (machines, local spaces), shows what it found, and adds them here when the person confirms; Herdr itself is never written to.
+  Mods read `yaylas()` (each has `disabled`; the rail shows the ones that aren't) and `machines()` (each has `disabled`); the `yayla` mod is the rail on the right (`cmd-ctrl-1..9` on macOS; `ctrl-alt-1..9`, `ctrl-alt-pageup`/`pagedown` elsewhere). `yayla.pick --space <id> --picked true` puts one space (any machine) in a yayla, shown only there; `yaylaSpaces()` lists every space with the yaylas showing it. Each yayla's own settings are `yaylas/<id>.json` over settings.json, key by key (machines are shared). `yayla.import` opens "Import from Herdr": it reads Herdr on this Mac (machines, local spaces), shows what it found, and adds them here when the person confirms; Herdr itself is never written to.
 - Tabs: `tab.new {name?, space?, folder?, argv?, task?, focus?}` (argv: an
   agent to run, task: its first message). Agents run in your interactive
   shell (including fish), which stays open after the agent exits. A terminal

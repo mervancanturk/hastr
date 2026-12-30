@@ -93,14 +93,14 @@ export class SidebarMenu {
     const close = () => closeOverlay(props().overlay);
     const active = spaces().find(s => s.active)?.machine ?? null;
     const next = machinesFromSpaces();
-    const names = new Set([...machines(), ...(this.coreMachines ?? [])].map(m => m.name).filter(Boolean));
+    const names = new Set([...machines().filter(m => !m.disabled), ...(this.coreMachines ?? [])].map(m => m.name).filter(Boolean));
     // HATTR: only the machines the shown yayla turns on (or shows a space of);
     // picking another would quietly add it to this yayla.
     const list = yaylas();
     const y = list.find(y => y.current);
     const turnsOn = (o, name) => name === null ? o.local : o.machines.includes(name);
     // Herdr turns on the machines no other yayla does.
-    const inYayla = name => !y || (y.herdr ? !list.some(o => !o.herdr && turnsOn(o, name)) : turnsOn(y, name));
+    const inYayla = name => !y || (y.herdr ? !list.some(o => !o.herdr && !o.disabled && turnsOn(o, name)) : turnsOn(y, name));
     for (const remote of [...names].sort()) {
       if (!next.has(remote) && inYayla(remote)) next.set(remote, null);
     }

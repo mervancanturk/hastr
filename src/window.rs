@@ -2281,6 +2281,7 @@ impl AppWindow {
         let all_spaces: Vec<Value> = m
             .spaces
             .iter()
+            .filter(|p| !self.yayla.hides(p))
             .enumerate()
             .map(|(i, p)| {
                 let first = p.active_tab().and_then(|c| c.focused_pane()).and_then(|pane| m.address_of(&pane));
@@ -2300,7 +2301,7 @@ impl AppWindow {
         let mut agents = Vec::new();
         let mut all_agents = Vec::new();
         let mut panes = Vec::new();
-        for pr in &m.spaces {
+        for pr in m.spaces.iter().filter(|p| !self.yayla.hides(p)) {
             for (ci, ctx) in pr.tabs.iter().enumerate() {
                 for p in ctx.root.panes() {
                     let focused = m.active.as_deref() == Some(pr.id.as_str()) && focused_pane.as_deref() == Some(p.id.as_str());
@@ -2353,7 +2354,7 @@ impl AppWindow {
                 "pane": pane, "agent": self.shown_agent(), "cwd": cwd }))
         });
         let machines = self.documents.iter().map(|(name, slot)| json!({
-            "name": (!name.is_empty()).then_some(name), "layout": slot.layout(),
+            "name": (!name.is_empty()).then_some(name), "layout": slot.layout(), "disabled": self.yayla.machine_off(name),
         })).collect();
         let yaylas = self.yayla_json();
         // HATTR: every space with the yaylas that show it, for picking.
@@ -2437,6 +2438,8 @@ impl AppWindow {
         let generation = self.core_generation;
         for (machine, slot) in &mut self.documents {
             slot.dirty |= refresh;
+            // HATTR: a machine turned off isn't synced.
+            if self.yayla.machine_off(machine) { continue; }
             if !slot.ready() { continue; }
             let doc = crate::mirror::Document::capture(&self.model, (!machine.is_empty()).then_some(machine.as_str()));
             let write = (self.drag.is_none() && slot.available && slot.document.as_ref() != Some(&doc)).then_some(doc);
@@ -3985,9 +3988,10 @@ impl AppWindow {
             "yayla.select" => {
                 let target = Self::owned(a, "id").or_else(|| {
                     let i = a.get("index").and_then(Value::as_u64)? as usize;
-                    self.yayla.yaylas().get(i.checked_sub(1)?).map(|y| y.id.clone())
+                    self.yayla.enabled_id(i)
                 });
                 let Some(id) = target.filter(|id| self.yayla.get(id).is_some()) else { return self.fail("no such yayla") };
+                if self.yayla.get(&id).is_some_and(|y| y.disabled) { return self.fail("that yayla is turned off: turn it on first"); }
                 if self.yayla.select(&id) {
                     self.pick_yayla_space();
                     self.save_yayla();
@@ -4026,6 +4030,39 @@ impl AppWindow {
                 self.save_yayla();
                 let _ = std::fs::remove_file(settings::yayla_path(&id));
                 self.reload_config(window, cx);
+            }
+            "yayla.move" => {
+                let Some(id) = Self::owned(a, "id").or_else(|| Some(self.yayla.current_id().to_owned())) else { return };
+                // 1-based like yayla.select; "earlier"/"later" step by one.
+                let from = self.yayla.yaylas().iter().position(|y| y.id == id);
+                let to = match (a.get("to").and_then(Value::as_u64), a.get("by").and_then(Value::as_i64), from) {
+                    (Some(n), _, _) if n >= 1 => n as usize - 1,
+                    (_, Some(by), Some(from)) => (from as i64 + by).max(0) as usize,
+                    _ => return self.fail("yayla.move needs to (a place, 1 = first) or by (-1 earlier, 1 later)"),
+                };
+                match self.yayla.move_to(&id, to) {
+                    Ok(true) => { self.save_yayla(); self.publish(cx); }
+                    Ok(false) => {}
+                    Err(e) => return self.fail(e),
+                }
+            }
+            "yayla.disable" | "yayla.enable" => {
+                let Some(id) = Self::owned(a, "id") else { return self.fail(format!("{name} needs id")) };
+                let was = self.yayla.current_id().to_owned();
+                if let Err(e) = self.yayla.set_disabled(&id, name == "yayla.disable") { return self.fail(e); }
+                self.pick_yayla_space_if_hidden();
+                self.save_yayla();
+                if self.yayla.current_id() != was { self.reload_config(window, cx); } else { self.publish(cx); }
+            }
+            "machine.disable" | "machine.enable" => {
+                let Some(machine) = Self::arg(a, "name").filter(|n| !n.is_empty()) else { return self.fail(format!("{name} needs the machine name")) };
+                if self.yayla.set_machine_off(machine, name == "machine.disable") {
+                    self.pick_yayla_space_if_hidden();
+                    self.save_yayla();
+                    // Enabling syncs it again at once.
+                    if let Some(slot) = self.documents.get_mut(machine) { slot.dirty = true; }
+                    self.publish(cx);
+                }
             }
             "yayla.pick" => {
                 let id = Self::owned(a, "id").unwrap_or_else(|| self.yayla.current_id().to_owned());

@@ -11,6 +11,10 @@ import { keys, openOverlay, run, yaylas } from "herdr";
 const COMPACT_FROM = 4;
 const MAX = 10;
 const stop = (_e, cx) => cx.stop_propagation();
+// A press on one yayla and a release on another moves it there (a click on the
+// same one still opens/selects). Forgotten after a few seconds or when the pointer leaves.
+let drag = null;
+const dragging = () => (drag && Date.now() - drag.at < 8000 ? drag.id : null);
 
 const shortcut = index => {
   const bound = keys().find(k => k.action === `yayla.select:${index}`)?.keys;
@@ -28,14 +32,16 @@ export function yaylaIcon(y, size, fill) {
 }
 
 export function yaylaStrip(t) {
-  const list = yaylas();
+  // Turned-off yaylas are not on the rail (Settings › Yaylas lists them).
+  const list = yaylas().filter(y => !y.disabled);
   if (list.length === 0) return null;
+  list.forEach((y, i) => { y.place = i + 1; });
   const compact = list.length >= COMPACT_FROM;
   const item = y => {
     const fill = y.color ?? t.accent;
     const tip = `${y.name} · ${y.spaces} space${y.spaces === 1 ? "" : "s"}`
       + (y.blocked ? ` · ${y.blocked} need${y.blocked === 1 ? "s" : ""} you` : "")
-      + (y.done ? ` · ${y.done} finished` : "") + (y.current ? " · click to edit" : shortcut(y.index));
+      + (y.done ? ` · ${y.done} finished` : "") + (y.current ? " · click to edit" : shortcut(y.place)) + " · drag to reorder";
     const iconOnly = compact && !y.current;
     const body = h_flex().h(22).gap(5).items_center().rounded(6)
       .when(iconOnly, el => el.w(22).justify_center())
@@ -52,12 +58,19 @@ export function yaylaStrip(t) {
       : y.done > 0 ? div().absolute().top(2).right(0).size(7).rounded_full().bg(t.foreground).border_1().border_color(t.chrome)
       : null;
     return h_flex().id(`yayla-${y.id}`).relative().h(28).px(1).flex_none().items_center()
-      .cursor_pointer().tooltip(tip).on_mouse_down("left", stop)
+      .cursor_pointer().tooltip(tip)
+      .on_mouse_down("left", (e, cx) => { drag = { id: y.id, at: Date.now() }; stop(e, cx); })
+      .on_mouse_up("left", () => {
+        const from = dragging();
+        drag = null;
+        if (from && from !== y.id) run("yayla.move", { id: from, to: list.find(x => x.id === y.id).index });
+      })
       .on_click(() => y.current ? yaylaDialog(y.id) : run("yayla.select", { id: y.id }))
       .child(body)
       .when(Boolean(badge), el => el.child(badge));
   };
   return h_flex().id("yayla-strip").h(28).ml(8).pl(8).gap(1).flex_none().items_center()
+    .on_hover(hovered => { if (!hovered) drag = null; })
     .border_l_1().border_color(t.border)
     .children(list.map(item))
     .when(list.length < MAX, el => el.child(h_flex().id("yayla-new").size(22).ml(2).items_center().justify_center()
