@@ -4,7 +4,7 @@ Hastr's own notes, shown in What's new. Format as Herdr's CHANGELOG.md:
 `## [version] - date`, `<!-- spotlight -->` to open the window once after an
 update, `- **Headline** detail`.
 
-## [0.1.0-beta.4] - unreleased
+## [0.1.0-beta.4] - 2026-12-30
 - **Yayla shortcuts on Linux and Windows** Ctrl+Alt+1..9 shows a yayla, Ctrl+Alt+PageDown and Ctrl+Alt+PageUp go to the next and previous one (macOS keeps Cmd+Ctrl). A keys.json you never edited gets them automatically.
 - **Reorder yaylas** Drag one yayla onto another in the tab bar, use the arrows in Settings › Yaylas or in its edit dialog, or run `yayla.move`. The number keys (Ctrl+Alt+1..9) follow the new order. The order is kept on this device.
 - **Turn a yayla off** `yayla.disable` / `yayla.enable` (or Turn off in Settings › Yaylas or its edit dialog): it leaves the tab bar and is skipped by Ctrl+Alt+PageUp/PageDown and the number keys. Nothing closes and nothing is forgotten; its spaces show in Herdr until it is turned on again.

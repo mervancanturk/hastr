@@ -93,7 +93,9 @@ export class SidebarMenu {
     const close = () => closeOverlay(props().overlay);
     const active = spaces().find(s => s.active)?.machine ?? null;
     const next = machinesFromSpaces();
-    const names = new Set([...machines().filter(m => !m.disabled), ...(this.coreMachines ?? [])].map(m => m.name).filter(Boolean));
+    // HATTR: machines turned off on this device are not offered.
+    const off = new Set(machines().filter(m => m.disabled).map(m => m.name));
+    const names = new Set([...machines(), ...(this.coreMachines ?? [])].map(m => m.name).filter(n => n && !off.has(n)));
     // HATTR: only the machines the shown yayla turns on (or shows a space of);
     // picking another would quietly add it to this yayla.
     const list = yaylas();
