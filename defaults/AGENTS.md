@@ -817,7 +817,7 @@ The main ones:
 - Panes: `pane.split {direction: "right" | "down", pane?, argv? | mod?, props?}` (a new
   terminal, or a mod pane), `pane.close {pane?}`,
   `pane.zoom {pane?}`, `pane.focus {pane | terminal}`, `pane.go {direction}`,
-  `pane.swap {pane?, direction | target}`, `pane.pop {pane?}` (out of its tab into a tab of its own; a tab's last pane stays), `tab.merge {id?, into, edge?}` (a tab becomes a split of another tab of its space: `into` a pane there, `edge` right|bottom|left|top; no terminal closes; at most 6 panes on a screen), `pane.rename {pane?, name}` ("": unnamed
+  `pane.swap {pane?, direction | target}`, `pane.pop {pane?}` (out of its tab into a tab of its own; a tab's last pane stays), `tab.drag {id}` (the tab bar's press: drag a tab onto the shown tab's right or bottom half to join it), `tab.merge {id?, into, edge?}` (a tab becomes a split of another tab of its space: `into` a pane there, `edge` right|bottom|left|top; no terminal closes; at most 6 panes on a screen), `pane.rename {pane?, name}` ("": unnamed
   again; `panes()[i].name`, kept with its tab), `pane.resize {direction, pane?, px?}` (moves
   the nearest border along that axis by px, default 40, as a drag would; a keyboard
   resize mode is a mod that runs it on h/j/k/l).
