@@ -48,6 +48,22 @@ const SHIPPED_MACOS_KEYS: &[&str] = &[
     include_str!("keys/shipped/v0.1.15-keys.macos.json"),
 ];
 
+/// HATTR: every key file Hastr or an older Hattr shipped, on any OS (what a
+/// keys.json holds by default; the rest is the person's own).
+pub fn shipped_texts() -> Vec<&'static str> {
+    let mut out = vec![include_str!("../defaults/keys.json"), include_str!("../defaults/keys.macos.json")];
+    out.extend([
+        include_str!("keys/shipped/v0.1.4-keys.json"),
+        include_str!("keys/shipped/v0.1.5-keys.json"),
+        include_str!("keys/shipped/v0.1.12-keys.json"),
+        include_str!("keys/shipped/v0.1.0-beta.3-keys.json"),
+        include_str!("keys/shipped/v0.1.4-keys.macos.json"),
+        include_str!("keys/shipped/v0.1.5-keys.macos.json"),
+        include_str!("keys/shipped/v0.1.15-keys.macos.json"),
+    ]);
+    out
+}
+
 #[derive(serde::Deserialize)]
 #[serde(untagged)]
 enum Binding {

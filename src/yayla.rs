@@ -293,6 +293,27 @@ impl Book {
         Ok(())
     }
 
+    /// HATTR: takes the yaylas of another book (Hattr's) that this one doesn't
+    /// have (by id or name), in their order after the ones here, with their
+    /// look, picks, machines and on/off. Herdr's yayla is never touched, the
+    /// limit holds, and nothing already here changes. Returns the names added.
+    pub fn import_yaylas(&mut self, other: &Book) -> Vec<String> {
+        let mut added = Vec::new();
+        for y in other.yaylas.iter().filter(|y| !y.is_herdr()) {
+            if self.yaylas.len() >= MAX_YAYLAS || self.get(&y.id).is_some() || self.name_taken(&y.label, None) {
+                continue;
+            }
+            let mut y = y.clone();
+            y.claim.clear();
+            if y.check().is_err() {
+                continue;
+            }
+            added.push(y.label.clone());
+            self.yaylas.push(y);
+        }
+        added
+    }
+
     pub fn machine_off(&self, machine: &str) -> bool {
         self.off.contains(machine)
     }
@@ -620,7 +641,7 @@ impl Book {
         self.save_to(&path())
     }
 
-    fn save_to(&self, path: &Path) -> Result<(), String> {
+    pub(crate) fn save_to(&self, path: &Path) -> Result<(), String> {
         self.check()?;
         let body = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
         if let Some(dir) = path.parent() {
@@ -633,6 +654,16 @@ impl Book {
 }
 
 fn load_from(path: &Path) -> Result<Option<Book>, String> {
+    load_with(path, true)
+}
+
+/// HATTR: reads another app's book (Hattr's) without writing to it, not even
+/// the migration `load_from` saves.
+pub fn read_only(path: &Path) -> Result<Option<Book>, String> {
+    load_with(path, false)
+}
+
+fn load_with(path: &Path, save: bool) -> Result<Option<Book>, String> {
     let text = match std::fs::read(path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -657,7 +688,7 @@ fn load_from(path: &Path) -> Result<Option<Book>, String> {
         book.current = book.default.clone();
     }
     book.check()?;
-    if migrated {
+    if migrated && save {
         let _ = book.save_to(path);
     }
     Ok(Some(book))

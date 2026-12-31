@@ -4,6 +4,10 @@ Hastr's own notes, shown in What's new. Format as Herdr's CHANGELOG.md:
 `## [version] - date`, `<!-- spotlight -->` to open the window once after an
 update, `- **Headline** detail`.
 
+## [0.1.0-beta.5] - unreleased
+- **Import from Hattr** Coming from Hattr? Settings › Yaylas (and the welcome screen, when Hattr's folder is there) has Import from Hattr. It lists what it found, asks first, and merges in your settings, yaylas (order, colors, icons, on/off, picks), the keys you changed and the mods you installed. Nothing in Hastr is replaced, a changed file is saved first under `import-backup/`, and Hattr is only read. Passwords, tokens and pairing files are never copied: ssh machines are added again, and a server paired through Cloudflare is listed to pair again.
+- **About** Settings › About shows Hastr's version, links to its source, releases, issues and license, and the credits (Hastr, Hattr by Cityberry, Herdr). From Hattr 0.7.4. The gate also waits for the link's close, so long output isn't cut off.
+
 ## [0.1.0-beta.4] - 2026-12-30
 - **Yayla shortcuts on Linux and Windows** Ctrl+Alt+1..9 shows a yayla, Ctrl+Alt+PageDown and Ctrl+Alt+PageUp go to the next and previous one (macOS keeps Cmd+Ctrl). A keys.json you never edited gets them automatically.
 - **Reorder yaylas** Drag one yayla onto another in the tab bar, use the arrows in Settings › Yaylas or in its edit dialog, or run `yayla.move`. The number keys (Ctrl+Alt+1..9) follow the new order. The order is kept on this device.

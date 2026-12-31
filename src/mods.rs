@@ -392,6 +392,11 @@ fn clone_mod_at(mods: &Path, name: &str, to: &str) -> std::io::Result<()> {
     result
 }
 
+/// HATTR: a mod that ships with the app (not one a person installed).
+pub fn is_shipped_mod(name: &str) -> bool {
+    DEFAULT_MODS.iter().any(|(p, _)| p.split('/').next() == Some(name))
+}
+
 /// Mods in use by kind, for telemetry: the shipped ones as shipped (by
 /// name), how many shipped ones were edited, how many are the person's own
 /// (never their names).

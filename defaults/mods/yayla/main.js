@@ -4,11 +4,13 @@
 // - part "dialog" (overlay): make or edit a yayla — name (up to 10
 //   characters), color, and a Lucide icon or an emoji.
 // - part "import" (overlay): import machines and spaces from Herdr (import.js).
+// - part "import-hattr" (overlay): import from Hattr (import-hattr.js).
 // The switcher itself is in the tab row (mods/sheet-tabs/yayla.js).
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { closeOverlay, hc, notify, props, run, theme, yaylas, yaylaSpaces } from "herdr";
 import { Importer } from "./import.js";
+import { HattrImporter } from "./import-hattr.js";
 
 const MAX_NAME = 10;
 // Same order as `yayla::PALETTE` in the app.
@@ -24,6 +26,12 @@ export default class Yayla extends View {
     this.part = p.part ?? "edge";
     if (this.part === "import") {
       this.importer = new Importer(() => cx.notify(), cx);
+      this.handle = cx.focus_handle();
+      this.handle.focus();
+      return;
+    }
+    if (this.part === "import-hattr") {
+      this.hattrImporter = new HattrImporter(() => cx.notify(), cx);
       this.handle = cx.focus_handle();
       this.handle.focus();
       return;
@@ -278,6 +286,9 @@ export default class Yayla extends View {
   render() {
     const t = theme();
     if (this.part === "dialog") return this.dialog(t);
+    if (this.part === "import-hattr") return v_flex().id("hattr-import").track_focus(this.handle)
+      .on_key_down((e, cx) => this.key(e, cx)).w_full()
+      .child(this.hattrImporter.render(t, () => closeOverlay(props().overlay)));
     if (this.part === "import") return v_flex().id("yayla-import").track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx)).w_full()
       .child(this.importer.render(t, () => closeOverlay(props().overlay)));

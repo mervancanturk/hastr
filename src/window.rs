@@ -3563,6 +3563,49 @@ impl AppWindow {
 
     /// HATTR: the yayla list, with each yayla's agents that need the person
     /// (blocked) or finished unseen (done), so other yaylas show badges.
+    /// HATTR: `yayla.import_hattr`. Without `apply` it opens the dialog with
+    /// what Hattr's folder holds; with `apply: true` it takes the parts asked for
+    /// (default all) and opens the dialog again with what was done. Hattr is only read.
+    fn import_hattr(&mut self, args: &Value, window: &mut Window, cx: &mut Context<Self>) -> Value {
+        use crate::hattr_import as imp;
+        let dst = mods::app_dir();
+        let env = imp::Env::real();
+        let Some(src) = args.get("from").and_then(Value::as_str).map(std::path::PathBuf::from).or_else(|| imp::find(&env)) else {
+            return json!({ "error": "no Hattr folder found on this device (looked for ~/.config/hattr-app)" });
+        };
+        let same = |a: &std::path::Path, b: &std::path::Path| std::fs::canonicalize(a).ok().zip(std::fs::canonicalize(b).ok()).is_some_and(|(a, b)| a == b);
+        if same(&src, &dst) {
+            return json!({ "error": "that is Hastr's own folder" });
+        }
+        let mut props = json!({ "part": "import-hattr", "found": imp::scan(&src, &dst) });
+        let mut answer = json!({ "asked": "import" });
+        if args.get("apply").and_then(Value::as_bool) == Some(true) {
+            let flag = |k: &str| args.get(k).and_then(Value::as_bool).unwrap_or(true);
+            let take = imp::Take { settings: flag("settings"), yaylas: flag("yaylas"), keys: flag("keys"), mods: flag("mods") };
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()).to_string();
+            match imp::apply(&src, &dst, &mut self.yayla, take, &stamp) {
+                Ok(report) => {
+                    if !report.yaylas.is_empty() {
+                        self.yayla.fill_colors();
+                        self.save_yayla();
+                    }
+                    self.publish(cx);
+                    answer = json!({ "imported": report });
+                    props["report"] = serde_json::to_value(&report).unwrap_or(Value::Null);
+                    props["found"] = serde_json::to_value(imp::scan(&src, &dst)).unwrap_or(Value::Null);
+                }
+                Err(e) => props["error"] = json!(format!("Couldn't import: {e}")),
+            }
+            self.close_overlay("hattr-import", window, cx);
+        }
+        if self.overlays.iter().any(|o| o.id == "hattr-import") {
+            self.close_overlay("hattr-import", window, cx);
+        }
+        let spec = json!({ "mod": "yayla", "kind": "dialog", "width": 480, "props": props });
+        self.open_overlay("hattr-import".into(), spec, window, cx);
+        answer
+    }
+
     fn yayla_json(&self) -> Value {
         let m = &self.model;
         let mut alerts: HashMap<&str, (usize, usize)> = HashMap::new();
@@ -3755,6 +3798,10 @@ impl AppWindow {
             let spec = json!({ "mod": "yayla", "kind": "dialog", "width": 460, "props": { "part": "import" } });
             self.open_overlay("yayla-import".into(), spec, window, cx);
             return json!({ "asked": "import" });
+        }
+        // HATTR: import from Hattr: a dialog that lists what Hattr's folder holds and asks first.
+        if name == "yayla.import_hattr" {
+            return self.import_hattr(&args, window, cx);
         }
         if person && name.ends_with(".rename") && args.get("name").is_none_or(Value::is_null) {
             self.ask_name(name, args, window, cx);

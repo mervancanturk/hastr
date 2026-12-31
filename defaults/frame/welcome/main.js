@@ -91,6 +91,7 @@ export default class Welcome extends View {
     // HATTR: the setup question and what remote needs (setup.js).
     this.setup = new Setup(() => cx.notify());
     cx.spawn(async () => this.setup.findHerdr());
+    cx.spawn(async () => this.setup.findHattr());
     if (remote()) cx.spawn(async () => this.setup.checkAll());
     this.handle = cx.focus_handle();
     this.handle.focus();
@@ -142,7 +143,7 @@ export default class Welcome extends View {
   // HATTR: the pages depend on the answers: what remote needs and the
   // servers only for remote; Herdr's import only when Herdr is here.
   pages() {
-    return ["why", "use", ...(remote() ? ["needs"] : []), ...(this.setup.herdr ? ["herdr"] : []), ...(remote() ? ["servers"] : []), "panels", "yours"];
+    return ["why", "use", ...(remote() ? ["needs"] : []), ...(this.setup.herdr || this.setup.hattr ? ["herdr"] : []), ...(remote() ? ["servers"] : []), "panels", "yours"];
   }
 
   pageId() {
@@ -387,9 +388,22 @@ export default class Welcome extends View {
   }
 
   pageHerdr(t) {
+    const both = this.setup.herdr && this.setup.hattr;
     return v_flex().gap(18)
-      .child(this.title(t, "Herdr is on this device", "Hastr runs next to it, with its own settings and its own herdr-core session: the two never touch each other's spaces."))
-      .child(this.comingFromHerdr(t));
+      .child(this.title(t, both ? "Herdr and Hattr are on this device" : this.setup.hattr ? "Hattr is on this device" : "Herdr is on this device",
+        "Hastr runs next to them, with its own settings and its own herdr-core session: they never touch each other's spaces."))
+      .when(this.setup.hattr, (el) => el.child(this.comingFromHattr(t)))
+      .when(this.setup.herdr, (el) => el.child(this.comingFromHerdr(t)));
+  }
+
+  // HATTR: Hattr's settings, yaylas and mods, copied (Hattr is only read).
+  comingFromHattr(t) {
+    return v_flex().gap(12).p(16).rounded(12).border_1().border_color(t.border).bg(t.raised)
+      .child(h_flex().gap(10).items_center()
+        .child(svg(I("terminal")).size(16).text_color(t.muted))
+        .child(div().text_size(13.5).font_semibold().text_color(t.foreground).child("Coming from Hattr?")))
+      .child(this.para(t, "Bring your settings, yaylas (order, colors, icons), keys you changed, mods and machines. It shows what it found and asks first; Hattr is only read. Passwords, tokens and pairing files are never copied: a server paired through Cloudflare is paired again here."))
+      .child(h_flex().child(this.button(t, "w-import-hattr", "Import from Hattr", false, () => run("yayla.import_hattr"), "arrow-right")));
   }
 
   machineRow(t, icon, name, note, ok) {

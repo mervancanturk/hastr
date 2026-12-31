@@ -8,6 +8,7 @@ mod commands;
 mod control;
 mod core_bin;
 mod files;
+mod hattr_import;
 mod hc;
 mod keys;
 mod layout;

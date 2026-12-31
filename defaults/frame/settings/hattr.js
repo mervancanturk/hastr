@@ -149,7 +149,9 @@ export const hattrSettings = {
       .child(div().text_size(12).line_height("17px").text_color(t.muted)
         .child("A yayla groups spaces. Turned-off yaylas leave the tab bar and the number keys; nothing is closed and they can be turned on here."))
       .child(v_flex().w_full().rounded(10).border_1().border_color(t.subtleBorder).bg(t.panel ?? t.control).children(rows))
-      .child(h_flex().child(this.button(t, "st-y-new", "New yayla", () => openOverlay({ mod: "yayla", kind: "dialog", width: 440, props: { part: "dialog", id: null } }))));
+      .child(h_flex().gap(8).child(this.button(t, "st-y-import-hattr", "Import from Hattr", () => run("yayla.import_hattr")))
+        .child(this.button(t, "st-y-import-herdr", "Import from Herdr", () => run("yayla.import")))
+        .child(this.button(t, "st-y-new", "New yayla", () => openOverlay({ mod: "yayla", kind: "dialog", width: 440, props: { part: "dialog", id: null } }))));
   },
 
   // How a machine is reached; through a hattr-gate is a Hastr core.

@@ -236,12 +236,20 @@ export class Setup {
     this.details = null; // what a Cloudflare check that isn't logged in printed (Show details)
     this.showDetails = false;
     this.herdr = false;
+    this.hattr = false;
     this.login = new Login(notify, sh, (outcome) => this.loggedIn(outcome));
   }
 
   async findHerdr() {
     const r = await sh('[ -d "$HOME/Applications/Herdr.app" ] || [ -d /Applications/Herdr.app ] || [ -d "$HOME/.config/herdr-app" ]').catch(() => null);
     this.herdr = r?.code === 0;
+    this.notify();
+  }
+
+  // HATTR: Hattr's folder is here: its settings, yaylas and mods can come over.
+  async findHattr() {
+    const r = await sh('[ -d "${XDG_CONFIG_HOME:-$HOME/.config}/hattr-app" ] || [ -d "$HOME/.config/hattr-app" ]').catch(() => null);
+    this.hattr = r?.code === 0;
     this.notify();
   }
 
