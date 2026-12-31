@@ -10,6 +10,22 @@ pub(super) struct PaneDrag {
     target: Option<(String, Option<Edge>)>,
 }
 
+/// HATTR: a tab being dragged from the tab bar onto the shown tab's content.
+/// Dropped on the right half of a pane it becomes a split to the right, on the
+/// bottom half a split below (`dropzone`), as long as six panes fit.
+pub(super) struct TabDrop {
+    tab: String,
+    down: Point<Pixels>,
+    moving: bool,
+    target: Option<TabTarget>,
+}
+
+struct TabTarget {
+    pane: String,
+    edge: Edge,
+    fits: Result<(), String>,
+}
+
 /// The outer quarter of a pane chooses its nearest edge; the middle swaps.
 fn drop_zone(bounds: Bounds<Pixels>, at: Point<Pixels>) -> Option<Option<Edge>> {
     if !bounds.contains(&at) || bounds.size.width <= px(0.) || bounds.size.height <= px(0.) {
@@ -144,7 +160,81 @@ impl AppWindow {
         true
     }
 
+    /// The tab bar pressed a tab (`tab.drag`): a drag onto the content starts once the pointer moves.
+    pub(super) fn tab_drag_start(&mut self, tab: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        let (space, shown) = self.model.space_of(tab).zip(self.model.active_tab()).ok_or_else(|| format!("no tab {tab:?}"))?;
+        // Only the tabs of the space shown can join it; the shown one is the target.
+        if self.model.space_of(&shown.id).map(|s| s.id.as_str()) != Some(space.id.as_str()) {
+            return Err("that tab is in another space".into());
+        }
+        self.tab_drop = Some(TabDrop { tab: tab.to_owned(), down: self.pointer, moving: false, target: None });
+        cx.notify();
+        Ok(())
+    }
+
+    fn tab_target(&self, at: Point<Pixels>) -> Option<TabTarget> {
+        let d = self.tab_drop.as_ref()?;
+        let shown = self.model.active_tab().filter(|t| t.id != d.tab && t.zoomed.is_none())?;
+        let dragged = self.model.tab(&d.tab)?;
+        let bounds = self.bounds.borrow();
+        shown.shown().visible_blocks().into_iter().filter(|n| n.is_pane()).find_map(|n| {
+            let b = *bounds.get(&n.id)?;
+            if !b.contains(&at) {
+                return None;
+            }
+            let edge = crate::dropzone::zone(f32::from(at.x - b.origin.x), f32::from(at.y - b.origin.y), f32::from(b.size.width), f32::from(b.size.height))?;
+            let fits = crate::dropzone::fits(shown.root.panes().len(), dragged.root.panes().len());
+            Some(TabTarget { pane: n.id.clone(), edge, fits })
+        })
+    }
+
+    fn tab_drop_move(&mut self, at: Point<Pixels>, pressed: bool, cx: &mut Context<Self>) {
+        let Some(d) = self.tab_drop.as_mut() else { return };
+        if !pressed {
+            self.tab_drop = None;
+            cx.notify();
+            return;
+        }
+        if !d.moving && (at.x - d.down.x).abs().max((at.y - d.down.y).abs()) < settings::z(4.) {
+            return;
+        }
+        d.moving = true;
+        let target = self.tab_target(at);
+        self.tab_drop.as_mut().unwrap().target = target;
+        cx.notify();
+    }
+
+    pub(super) fn cancel_tab_drop(&mut self, cx: &mut Context<Self>) {
+        if self.tab_drop.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// True when the release was a drop on a pane (then it is not also a click on the tab bar).
+    fn tab_drop_release(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let target = self.tab_target(at);
+        let Some(d) = self.tab_drop.take() else { return false };
+        cx.notify();
+        let Some(target) = target.filter(|_| d.moving) else { return false };
+        match target.fits {
+            Err(why) => self.layout_notice("Can't join the tabs", &why, window, cx),
+            Ok(()) => match self.model.merge_tab(&d.tab, &target.pane, target.edge) {
+                Ok(_) => self.sync(window, cx),
+                Err(why) => self.layout_notice("Can't join the tabs", &why, window, cx),
+            },
+        }
+        cx.defer_in(window, |this, window, cx| this.restore_focus(window, cx));
+        true
+    }
+
     pub(super) fn pane_drag_layer(&self, cx: &mut Context<Self>) -> AnyElement {
+        let tab_preview = self.tab_drop.as_ref().and_then(|d| d.target.as_ref()).and_then(|t| {
+            let b = *self.bounds.borrow().get(&t.pane)?;
+            let (x, y, w, h) = crate::dropzone::highlight(t.edge, f32::from(b.size.width), f32::from(b.size.height));
+            let color = if t.fits.is_ok() { c("accent") } else { c("blocked") };
+            Some(div().absolute().left(b.origin.x + px(x)).top(b.origin.y + px(y)).w(px(w)).h(px(h))
+                .bg(color.opacity(0.18)).border_2().border_color(color).into_any_element())
+        });
         let preview = self.pane_drag.as_ref().and_then(|d| d.target.as_ref()).and_then(|(id, edge)| {
             let mut b = *self.bounds.borrow().get(id)?;
             match edge {
@@ -159,8 +249,8 @@ impl AppWindow {
         });
         let this = cx.entity().downgrade();
         div().id("pane-drag-layer").absolute().inset_0()
-            .when(self.pane_drag.is_some(), |d| d.occlude().cursor(CursorStyle::ClosedHand))
-            .children(preview).child(canvas(
+            .when(self.pane_drag.is_some() || self.tab_drop.as_ref().is_some_and(|d| d.moving), |d| d.occlude().cursor(CursorStyle::ClosedHand))
+            .children(preview).children(tab_preview).child(canvas(
             |_, _, _| {},
             move |_, _, window, _| {
                 let t = this.clone();
@@ -169,13 +259,14 @@ impl AppWindow {
                         let _ = t.update(cx, |this, cx| {
                             this.pane_hover(ev.position, cx);
                             this.pane_move(ev.position, ev.pressed_button == Some(MouseButton::Left), cx);
+                            this.tab_drop_move(ev.position, ev.pressed_button == Some(MouseButton::Left), cx);
                         });
                     }
                 });
                 let t = this.clone();
                 window.on_mouse_event(move |ev: &MouseUpEvent, phase, window, cx| {
                     if phase == DispatchPhase::Capture && ev.button == MouseButton::Left
-                        && t.update(cx, |this, cx| this.pane_release(ev.position, window, cx)).unwrap_or(false)
+                        && t.update(cx, |this, cx| this.pane_release(ev.position, window, cx) || this.tab_drop_release(ev.position, window, cx)).unwrap_or(false)
                     { cx.stop_propagation(); }
                 });
             },

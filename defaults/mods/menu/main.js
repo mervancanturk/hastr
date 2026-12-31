@@ -42,6 +42,10 @@ function items(p, git) {
               ["Split right", "pane.split", { direction: "right", pane: tg.pane }],
               ["Split down", "pane.split", { direction: "down", pane: tg.pane }],
               ["Zoom", "pane.zoom", { pane: tg.pane }],
+              // HATTR: a pane leaves for a tab of its own (the reverse of joining tabs).
+              ...(panes().filter((pane) => pane.tab === panes().find((p) => p.pane === tg.pane)?.tab).length > 1
+                ? [["Move to its own tab", "pane.pop", { pane: tg.pane }]]
+                : []),
             ]
           : []),
         ...(term
@@ -57,6 +61,7 @@ function items(p, git) {
     }
     case "tab":
       return [
+        ...joinItems(tg),
         ["Rename", "tab.rename", { id: tg.id }],
         ["New tab", "tab.new", { space: tg.space }],
         ["Close", "tab.close", { id: tg.id }],
@@ -78,6 +83,19 @@ function items(p, git) {
         ["Theme: atom one dark", "app.theme", { name: "atom-one-dark" }],
       ];
   }
+}
+
+// HATTR: join this tab to the one before it as a split (all its panes, at most 6 on a screen).
+function joinItems(tg) {
+  const tabs = spaces().find((s) => s.id === tg.space)?.tabs ?? [];
+  const at = tabs.findIndex((c) => c.id === tg.id);
+  const before = at > 0 ? tabs[at - 1] : null;
+  const into = before && panes().find((p) => p.tab === before.id)?.pane;
+  if (!into) return [];
+  return [
+    ["Join previous tab, right", "tab.merge", { id: tg.id, into, edge: "right" }],
+    ["Join previous tab, below", "tab.merge", { id: tg.id, into, edge: "bottom" }],
+  ];
 }
 
 function menuIcon(command, args) {

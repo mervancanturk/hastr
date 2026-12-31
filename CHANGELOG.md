@@ -6,6 +6,7 @@ update, `- **Headline** detail`.
 
 ## [0.1.0-beta.5] - 2026-12-31
 - **Import from Hattr** Coming from Hattr? Settings › Yaylas (and the welcome screen, when Hattr's folder is there) has Import from Hattr. It lists what it found, asks first, and merges in your settings, yaylas (order, colors, icons, on/off, picks), the keys you changed and the mods you installed. Nothing in Hastr is replaced, a changed file is saved first under `import-backup/`, and Hattr is only read. Passwords, tokens and pairing files are never copied: ssh machines are added again, and a server paired through Cloudflare is listed to pair again.
+- **Drag a tab onto another to split** Press a tab in the tab bar and drag it onto the shown tab: the right half makes a split to its right, the bottom half one below (highlighted while you drag; Esc cancels). All its panes come along, no terminal closes, and at most 6 panes fit on a screen (a 7th is refused with a note). The tab context menu has "Join previous tab, right/below" and a pane's has "Move to its own tab" for the reverse; the commands are `tab.merge` and `pane.pop`.
 - **About** Settings › About shows Hastr's version, links to its source, releases, issues and license, and the credits (Hastr, Hattr by Cityberry, Herdr). From Hattr 0.7.4. The gate also waits for the link's close, so long output isn't cut off.
 
 ## [0.1.0-beta.4] - 2026-12-30

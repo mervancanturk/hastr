@@ -390,6 +390,90 @@ impl Model {
         true
     }
 
+    /// HATTR: drops a tab on another tab of the same space: all of its panes
+    /// join the target pane's tab as a split beside it (`Edge::Right` or
+    /// `Edge::Bottom`; Left and Top put the dropped panes first). The dropped
+    /// tab goes away without closing any terminal. At most `MAX_PANES` panes on
+    /// the screen. Returns the tab that now holds them.
+    pub fn merge_tab(&mut self, dropped: &str, target_pane: &str, edge: crate::layout::Edge) -> Result<String, String> {
+        use crate::layout::Edge;
+        let Some(space) = self.space_of(dropped).map(|s| s.id.clone()) else { return Err(format!("no tab {dropped:?}")) };
+        let target_tab = self.tab_of(target_pane).map(|c| c.id.clone()).ok_or_else(|| format!("no pane {target_pane:?}"))?;
+        if self.space_of(&target_tab).map(|s| s.id.as_str()) != Some(space.as_str()) {
+            return Err("a tab can only join a tab of its own space".into());
+        }
+        if target_tab == dropped {
+            return Err("a tab can't be dropped on itself".into());
+        }
+        if !self.tab_of(target_pane).is_some_and(|c| c.root.find(target_pane).is_some_and(Node::is_pane)) {
+            return Err(format!("no pane {target_pane:?}"));
+        }
+        let (n_dropped, floats) = {
+            let c = self.tab(dropped).ok_or_else(|| format!("no tab {dropped:?}"))?;
+            (c.root.panes().len(), !c.root.floating.is_empty())
+        };
+        if floats {
+            return Err("a tab with floating blocks can't be merged".into());
+        }
+        let n_target = self.tab(&target_tab).map_or(0, |c| c.root.panes().len());
+        crate::dropzone::fits(n_target, n_dropped)?;
+        let machine = self.space(&space).and_then(|s| s.machine.clone());
+        let container = self.fresh_id_on("s", machine.as_deref());
+        let wrapper = self.fresh_id_on("s", machine.as_deref());
+        // Build the merged arrangement first; nothing changes if it can't be made.
+        let sp = self.space_mut(&space).ok_or("no space")?;
+        let at = sp.tabs.iter().position(|c| c.id == dropped).ok_or("no tab")?;
+        let focus = sp.tabs[at].focused.clone().or_else(|| sp.tabs[at].root.panes().first().map(|n| n.id.clone()));
+        let mut block = sp.tabs[at].root.clone();
+        block.id = wrapper.clone();
+        block.size = None;
+        let axis = if matches!(edge, Edge::Left | Edge::Right) { Axis::Row } else { Axis::Column };
+        let mut root = sp.tabs.iter().find(|c| c.id == target_tab).expect("checked above").root.clone();
+        if !root.split(target_pane, axis, block, container) {
+            return Err("could not split there".into());
+        }
+        if matches!(edge, Edge::Left | Edge::Top) {
+            root.swap(&wrapper, target_pane);
+        }
+        // Take the dropped tab out of its space, keeping its terminals.
+        sp.tabs.remove(at);
+        let c = sp.tabs.iter_mut().find(|c| c.id == target_tab).expect("checked above");
+        c.root = root;
+        c.zoomed = None;
+        if let Some(f) = focus {
+            c.focus(&f);
+        }
+        sp.active = Some(target_tab.clone());
+        Ok(target_tab)
+    }
+
+    /// HATTR: the reverse: a pane leaves its tab to a tab of its own, after
+    /// it and selected. A tab's last pane can't leave. Returns the new tab.
+    pub fn pop_pane(&mut self, pane: &str) -> Result<String, String> {
+        let tab = self.tab_of(pane).ok_or_else(|| format!("no pane {pane:?}"))?;
+        if !tab.root.find(pane).is_some_and(Node::is_pane) {
+            return Err(format!("no pane {pane:?}"));
+        }
+        if tab.root.panes().len() < 2 {
+            return Err("that is the tab's only pane".into());
+        }
+        let (tab_id, name) = (tab.id.clone(), tab.name.clone());
+        let space = self.space_of(&tab_id).map(|s| (s.id.clone(), s.machine.clone())).ok_or("no space")?;
+        let new_tab = self.fresh_id_on("c", space.1.as_deref());
+        let c = self.tab_of_mut(pane).expect("checked above");
+        let node = c.root.remove(pane).expect("a pane of this tab");
+        if c.zoomed.as_deref() == Some(pane) || c.root.panes().len() < 2 {
+            c.zoomed = None;
+        }
+        c.before.retain(|p| p != pane);
+        if c.focused.as_deref() == Some(pane) {
+            c.focused = c.root.panes().first().map(|n| n.id.clone());
+        }
+        let _ = name;
+        self.add_tab(&space.0, Tab::with_pane(&new_tab, "", node));
+        Ok(new_tab)
+    }
+
     pub fn swap_panes(&mut self, pane: &str, target: &str) -> Result<(), String> {
         let is_pane = |m: &Model, id: &str| m.tab_of(id).and_then(|c| c.root.find(id)).is_some_and(Node::is_pane);
         if !is_pane(self, pane) {
@@ -980,6 +1064,97 @@ mod tests {
 
     fn pane_order(m: &Model, tab: &str) -> Vec<String> {
         m.tab(tab).unwrap().root.panes().iter().map(|n| n.id.clone()).collect()
+    }
+
+    #[test]
+    fn dropping_a_tab_on_another_makes_its_panes_a_split_beside_it() {
+        use crate::layout::Edge;
+        let mut m = three_panes_and_another_tab();
+        // c2 (x4) joins c1 (x1, x2, x3) to the right of x2.
+        assert_eq!(m.merge_tab("c2", "x2", Edge::Right), Ok("c1".into()));
+        assert_eq!(pane_order(&m, "c1"), ["x1", "x2", "x4", "x3"]);
+        assert!(m.tab("c2").is_none(), "the dropped tab is gone");
+        assert_eq!(m.address_of("x4").as_deref(), Some("t4"), "its terminal is kept");
+        assert_eq!(m.space("p1").unwrap().active.as_deref(), Some("c1"));
+        assert_eq!(m.focused_pane().as_deref(), Some("x4"));
+        // Left and top put the dropped panes first.
+        let mut m = three_panes_and_another_tab();
+        assert!(m.merge_tab("c2", "x1", Edge::Left).is_ok());
+        assert_eq!(pane_order(&m, "c1"), ["x4", "x1", "x2", "x3"]);
+        // Below is a column.
+        let mut m = three_panes_and_another_tab();
+        assert!(m.merge_tab("c2", "x3", Edge::Bottom).is_ok());
+        assert_eq!(pane_order(&m, "c1"), ["x1", "x2", "x3", "x4"]);
+    }
+
+    #[test]
+    fn a_dropped_tab_with_several_panes_keeps_them_together() {
+        use crate::layout::Edge;
+        let mut m = model_with_one();
+        m.add_tab("p1", Tab::new("c2", "docs", "y1", "u1"));
+        m.split("y1", Axis::Column, "y2", "u2");
+        m.select_tab("c1");
+        assert!(m.merge_tab("c2", "x1", Edge::Right).is_ok());
+        assert_eq!(pane_order(&m, "c1"), ["x1", "y1", "y2"]);
+        // Its tab id is not reused: two ids stay two.
+        let ids: Vec<String> = m.tab("c1").unwrap().root.walk().iter().map(|n| n.id.clone()).collect();
+        let mut sorted = ids.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(sorted.len(), ids.len());
+    }
+
+    #[test]
+    fn at_most_six_panes_and_nothing_changes_when_refused() {
+        use crate::layout::Edge;
+        let mut m = model_with_one();
+        for (i, name) in ["x2", "x3", "x4", "x5"].iter().enumerate() {
+            m.split("x1", Axis::Row, name, &format!("t{}", i + 2));
+        }
+        assert_eq!(m.tab("c1").unwrap().root.panes().len(), 5);
+        m.add_tab("p1", Tab::new("c2", "a", "z1", "v1"));
+        m.add_tab("p1", Tab::new("c3", "b", "z2", "v2"));
+        m.select_tab("c1");
+        // The sixth fits; the seventh is refused and nothing moves.
+        assert!(m.merge_tab("c2", "x1", Edge::Right).is_ok());
+        assert_eq!(m.tab("c1").unwrap().root.panes().len(), 6);
+        let before = pane_order(&m, "c1");
+        let err = m.merge_tab("c3", "x1", Edge::Right).unwrap_err();
+        assert!(err.contains("at most 6"), "{err}");
+        assert_eq!(pane_order(&m, "c1"), before);
+        assert!(m.tab("c3").is_some());
+    }
+
+    #[test]
+    fn a_drop_on_nothing_useful_is_refused() {
+        use crate::layout::Edge;
+        let mut m = three_panes_and_another_tab();
+        assert!(m.merge_tab("c1", "x1", Edge::Right).unwrap_err().contains("itself"));
+        assert!(m.merge_tab("nope", "x1", Edge::Right).is_err());
+        assert!(m.merge_tab("c2", "nope", Edge::Right).is_err());
+        let container = m.tab("c1").unwrap().root.id.clone();
+        assert!(m.merge_tab("c2", &container, Edge::Right).is_err(), "a container is not a pane");
+        // A tab of another space can't be dropped here.
+        m.add_space("p2", "other", "/o", Tab::new("d1", "", "w1", "s1"));
+        assert!(m.merge_tab("d1", "x1", Edge::Right).unwrap_err().contains("own space"));
+        assert_eq!(pane_order(&m, "c1"), ["x1", "x2", "x3"]);
+    }
+
+    #[test]
+    fn a_pane_pops_out_to_a_tab_of_its_own_and_the_last_one_cannot() {
+        let mut m = three_panes_and_another_tab();
+        let new = m.pop_pane("x2").unwrap();
+        assert_eq!(pane_order(&m, "c1"), ["x1", "x3"]);
+        assert_eq!(pane_order(&m, &new), ["x2"]);
+        assert_eq!(m.address_of("x2").as_deref(), Some("t2"));
+        let ids: Vec<&str> = m.space("p1").unwrap().tabs.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, ["c1", new.as_str(), "c2"], "after the tab it left, selected");
+        assert_eq!(m.space("p1").unwrap().active.as_deref(), Some(new.as_str()));
+        assert!(m.pop_pane(&"x4".to_owned()).unwrap_err().contains("only pane"));
+        assert!(m.pop_pane("nope").is_err());
+        // And back again: popping then dropping round-trips the panes.
+        assert!(m.merge_tab(&new, "x3", crate::layout::Edge::Right).is_ok());
+        assert_eq!(pane_order(&m, "c1"), ["x1", "x3", "x2"]);
     }
 
     #[test]

@@ -530,6 +530,8 @@ pub struct AppWindow {
     float_drag: Option<floats::FloatDrag>,
     float_select: Option<floats::FloatSelection>,
     pane_drag: Option<pane_drag::PaneDrag>,
+    /// HATTR: a tab dragged from the tab bar onto the shown tab (window/pane_drag.rs).
+    tab_drop: Option<pane_drag::TabDrop>,
     pane_grip_hover: Option<String>,
     /// Each pane's top row the grip sits centered in: its top header, else a strip.
     pane_grip_rows: RefCell<HashMap<String, f32>>,
@@ -681,6 +683,7 @@ impl AppWindow {
             float_drag: None,
             float_select: None,
             pane_drag: None,
+            tab_drop: None,
             pane_grip_hover: None,
             pane_grip_rows: RefCell::default(),
             win_drag: None,
@@ -1371,6 +1374,7 @@ impl AppWindow {
         self.float_drag = None;
         self.float_select = None;
         self.pane_drag = None;
+        self.tab_drop = None;
         self.float_anims.clear();
         self.float_reveal.clear();
         self.float_hover.clear();
@@ -3818,7 +3822,7 @@ impl AppWindow {
             if !args.is_object() { args = json!({}); }
             args["machine"] = json!(machine);
         }
-        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "space.yayla" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "pane.split" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "terminal.keep" | "terminal.park") {
+        if matches!(name, "space.new" | "space.close" | "space.rename" | "space.move" | "space.yayla" | "tab.new" | "tab.close" | "tab.rename" | "tab.move" | "pane.split" | "pane.close" | "pane.swap" | "pane.rename" | "pane.resize" | "tab.merge" | "tab.drag" | "pane.pop" | "terminal.keep" | "terminal.park") {
             let node = ["id", "space", "pane"].into_iter().find_map(|k| Self::arg(&args, k));
             let target = node.and_then(|id| self.model.space(id).or_else(|| self.model.space_of(id))).or_else(|| self.model.active_space());
             let machine = if name == "space.new" { Self::arg(&args, "machine") }
@@ -4299,6 +4303,33 @@ impl AppWindow {
                 };
                 if let Err(e) = r {
                     return self.fail(e);
+                }
+            }
+            // HATTR: a tab becomes a split of another tab (drag a tab onto a view), and back.
+            "tab.drag" => {
+                let Some(id) = Self::owned(a, "id") else { return self.fail("tab.drag needs id") };
+                if let Err(e) = self.tab_drag_start(&id, cx) { return self.fail(e); }
+            }
+            "tab.merge" => {
+                let Some(id) = Self::owned(a, "id").or(active_ctx) else { return self.fail("no tab to merge") };
+                let Some(into) = Self::owned(a, "into") else { return self.fail("tab.merge needs into (a pane of the tab it joins)") };
+                let edge = match Self::arg(a, "edge").unwrap_or("right") {
+                    "right" => crate::layout::Edge::Right,
+                    "bottom" | "down" => crate::layout::Edge::Bottom,
+                    "left" => crate::layout::Edge::Left,
+                    "top" | "up" => crate::layout::Edge::Top,
+                    other => return self.fail(format!("tab.merge edge is right, bottom, left or top, not {other:?}")),
+                };
+                match self.model.merge_tab(&id, &into, edge) {
+                    Ok(tab) => self.answer(Ok(json!({ "tab": tab }))),
+                    Err(e) => return self.fail(e),
+                }
+            }
+            "pane.pop" => {
+                let Some(pane) = Self::owned(a, "pane").or_else(|| self.model.focused_pane()) else { return self.fail("no pane to pop out") };
+                match self.model.pop_pane(&pane) {
+                    Ok(tab) => self.answer(Ok(json!({ "tab": tab }))),
+                    Err(e) => return self.fail(e),
                 }
             }
             // ---- terminals
@@ -7062,7 +7093,10 @@ impl Render for AppWindow {
             }))
             .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 if ev.keystroke.key == "escape" {
-                    if this.pane_drag.is_some() {
+                    if this.tab_drop.is_some() {
+                        this.cancel_tab_drop(cx);
+                        cx.stop_propagation();
+                    } else if this.pane_drag.is_some() {
                         this.cancel_pane_drag(cx);
                         cx.stop_propagation();
                     } else if cx.stop_active_drag(window) {
