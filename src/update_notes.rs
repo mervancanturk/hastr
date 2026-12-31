@@ -30,7 +30,7 @@ pub struct Media {
 
 /// Hastr's own version: its notes (CHANGELOG.md) count from it, not
 /// from Herdr's (the base it builds on).
-pub const HATTR_VERSION: &str = "0.1.0-beta.5";
+pub const HATTR_VERSION: &str = "0.1.0-beta.6";
 
 pub fn parse(text: &str) -> Vec<Note> {
     parse_for_os(text, std::env::consts::OS)

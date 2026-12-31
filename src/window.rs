@@ -2365,7 +2365,7 @@ impl AppWindow {
         let all: Vec<Value> = m.spaces.iter().map(|p| {
             let name = m.space_name(p, &home);
             let shown: Vec<&str> = self.yayla.yaylas().iter().filter(|y| self.yayla.shows_in(y, p)).map(|y| y.id.as_str()).collect();
-            json!({ "id": p.id, "name": name, "machine": p.machine, "yaylas": shown })
+            json!({ "id": p.id, "name": name, "machine": p.machine, "yaylas": shown, "paused": self.yayla.space_paused(&p.id) })
         }).collect();
         let mut changed = mods::publish_yaylas(yaylas);
         changed |= mods::publish_yayla_spaces(Value::Array(all));
@@ -3958,6 +3958,7 @@ impl AppWindow {
                     return;
                 }
                 let addrs = self.model.remove_space(&id);
+                if self.yayla.set_space_paused(&id, false) { self.save_yayla(); }
                 // HATTR: the next space shown is the yayla's own, not a neighbour elsewhere.
                 self.pick_yayla_space_if_hidden();
                 self.close_terminals(addrs, cx);
@@ -4104,6 +4105,16 @@ impl AppWindow {
                 self.pick_yayla_space_if_hidden();
                 self.save_yayla();
                 if self.yayla.current_id() != was { self.reload_config(window, cx); } else { self.publish(cx); }
+            }
+            // HATTR: pause a space on this device: hidden everywhere, its terminals keep running.
+            "space.pause" | "space.resume" => {
+                let Some(id) = Self::owned(a, "id").or_else(|| self.model.active.clone()) else { return self.fail(format!("{name} needs a space")) };
+                if self.model.space(&id).is_none() && name == "space.pause" { return self.fail(format!("no space {id:?}")) }
+                if self.yayla.set_space_paused(&id, name == "space.pause") {
+                    self.pick_yayla_space_if_hidden();
+                    self.save_yayla();
+                    self.publish(cx);
+                }
             }
             "machine.disable" | "machine.enable" => {
                 let Some(machine) = Self::arg(a, "name").filter(|n| !n.is_empty()) else { return self.fail(format!("{name} needs the machine name")) };

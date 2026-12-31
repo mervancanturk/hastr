@@ -98,6 +98,7 @@ mock.module("gpui-base", () => ({
   Scrollbar: { new: makeElement, vertical: makeElement },
   ScrollHandle: { new: () => ({ release() {} }) }, InputState: { new: makeElement }, Input: { new: makeElement },
 }));
+const pausedFixture: any[] = [];
 mock.module("herdr", () => ({
   theme: () => ({ background: "#17191d", foreground: "#eeeeef", border: "#ffffff18", blocked: "#f0705f" }), themes: () => [], fonts: () => [], settings: () => ({ zoom: 1 }),
   telemetry: () => ({}), playSound: () => {}, props: () => ({ overlay: "settings" }),
@@ -123,6 +124,7 @@ mock.module("herdr", () => ({
   pickFiles: async () => null, pickFolder: async () => null, // HATTR: machine-add/cloud.js imports them
   machines: () => [], // HATTR: the Machines page reads which are turned off
   home: () => "/home", appHome: () => "/home", setShared: () => {},
+  yaylaSpaces: () => pausedFixture, // HATTR: Settings > Spaces lists the paused ones
   yaylas: () => [], // HATTR: one yayla, so no yayla scope in Settings
   notify: (n: any) => { disk.toasts.push(n); },
   readTextFile: async () => {
@@ -658,6 +660,26 @@ test("About links to Hastr's repo, issues, releases and license, and credits Hat
     ]);
     // Nothing of the About page points at Cityberry's repo for Hastr's own things.
     expect(opened.filter((u) => u.includes("Cityberry/hattr"))).toEqual(["https://github.com/Cityberry/hattr"]);
+  } finally {
+    record = false;
+  }
+});
+
+// HATTR: Settings > Spaces lists paused spaces and resumes them; the section is in the sidebar.
+test("Settings > Spaces lists only paused spaces and Resume runs space.resume", () => {
+  record = true;
+  try {
+    const view = new Settings();
+    pausedFixture.length = 0;
+    pausedFixture.push({ id: "s1", name: "build", machine: null, yaylas: [], paused: true }, { id: "s2", name: "docs", machine: "abox", yaylas: ["herdr"], paused: false });
+    commands.length = 0;
+    const page = view.spaces({}, { notify() {} });
+    expect([...renderedItems(page)]).toContain("build");
+    expect([...renderedItems(page)]).not.toContain("docs");
+    control(page, "st-sp-resume-s1")!.click!({}, { notify() {} });
+    expect(commands).toEqual(["space.resume"]);
+    pausedFixture.length = 0;
+    expect([...renderedItems(view.spaces({}, { notify() {} }))]).toContain("No paused spaces.");
   } finally {
     record = false;
   }

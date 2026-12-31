@@ -18,6 +18,8 @@ const sections = () => [
   { id: "machines", title: herdEnabled() ? "Your herd" : "Machines", icon: "server" },
   // HATTR: every yayla, on or off (frame/settings/hattr.js).
   { id: "yaylas", title: "Yaylas", icon: "palette" },
+  // HATTR: spaces paused on this device, to resume them.
+  { id: "spaces", title: "Spaces", icon: "server" },
   { id: "alerts", title: "Alerts", icon: "bell" },
   { id: "updates", title: "Updates", icon: "refresh" },
   { id: "privacy", title: "Privacy", icon: "shield" },

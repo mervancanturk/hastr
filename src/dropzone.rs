@@ -42,6 +42,18 @@ pub fn fits(target_panes: usize, dropped_panes: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// HATTR: a tab press only becomes a drop when the pointer moved and is over a pane;
+/// every other release must reach the tab bar untouched (select, reorder), as before.
+pub fn takes_release(moving: bool, over_pane: bool) -> bool {
+    moving && over_pane
+}
+
+/// The layer blocks the pointer from what is behind it only while a drop is armed
+/// over a pane, so dragging along the tab bar keeps reordering tabs.
+pub fn occludes(moving: bool, over_pane: bool) -> bool {
+    moving && over_pane
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,5 +96,24 @@ mod tests {
         assert!(fits(1, 1).is_ok());
         assert!(fits(6, 1).unwrap_err().contains("at most 6"));
         assert!(fits(4, 3).is_err());
+    }
+
+    #[test]
+    fn a_press_that_never_becomes_a_drop_falls_through_to_the_tab_bar() {
+        // plain click, no movement
+        assert!(!takes_release(false, false));
+        assert!(!takes_release(false, true));
+        // moved along the tab bar (reorder) or anywhere that is not a pane
+        assert!(!takes_release(true, false));
+        // only a moved press over a pane is a drop
+        assert!(takes_release(true, true));
+    }
+
+    #[test]
+    fn the_layer_never_blocks_the_tab_bar() {
+        assert!(!occludes(false, false));
+        assert!(!occludes(true, false));
+        assert!(!occludes(false, true));
+        assert!(occludes(true, true));
     }
 }

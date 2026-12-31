@@ -202,6 +202,8 @@ export interface YaylaSpace {
   machine: string | null;
   /** Ids of the yaylas that show it (none: its machine is off everywhere). */
   yaylas: string[];
+  /** Paused on this device (`space.pause`): hidden from every list while its terminals run. */
+  paused: boolean;
 }
 
 /** Every space with the yaylas that show it. */

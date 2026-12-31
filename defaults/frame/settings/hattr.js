@@ -4,7 +4,7 @@
 
 import { div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { appHome, exec, openOverlay, run, updates, yaylas } from "herdr";
+import { appHome, exec, openOverlay, run, updates, yaylaSpaces, yaylas } from "herdr";
 import { MONO } from "./ui.js";
 
 // Only Look, Keyboard and Alerts have a yayla's own settings.
@@ -152,6 +152,22 @@ export const hattrSettings = {
       .child(h_flex().gap(8).child(this.button(t, "st-y-import-hattr", "Import from Hattr", () => run("yayla.import_hattr")))
         .child(this.button(t, "st-y-import-herdr", "Import from Herdr", () => run("yayla.import")))
         .child(this.button(t, "st-y-new", "New yayla", () => openOverlay({ mod: "yayla", kind: "dialog", width: 440, props: { part: "dialog", id: null } }))));
+  },
+
+  // Spaces paused on this device (space.pause): hidden everywhere, terminals keep running.
+  spaces(t) {
+    const paused = yaylaSpaces().filter((sp) => sp.paused);
+    const rows = paused.map((sp) => h_flex().w_full().px(16).py(10).gap(12).items_center().flex_wrap()
+      .child(v_flex().flex_grow(1).flex_basis(130).min_w(0).gap(2)
+        .child(div().text_size(13.5).font_medium().text_color(t.foreground).child(sp.name))
+        .child(div().text_size(12).text_color(t.muted).child(sp.machine ? `on ${sp.machine}` : "on this computer")))
+      .child(this.button(t, `st-sp-resume-${sp.id}`, "Resume", () => run("space.resume", { id: sp.id }))));
+    return v_flex().gap(10)
+      .child(div().text_size(12).line_height("17px").text_color(t.muted)
+        .child("A paused space is hidden from the sidebar, search and pickers on this device. Its terminals keep running and nothing is closed. Pause one from its right-click menu."))
+      .child(paused.length
+        ? v_flex().w_full().rounded(10).border_1().border_color(t.subtleBorder).bg(t.panel ?? t.control).children(rows)
+        : div().id("st-sp-none").px(16).py(12).rounded(10).border_1().border_color(t.subtleBorder).text_size(12.5).text_color(t.dim).child("No paused spaces."));
   },
 
   // How a machine is reached; through a hattr-gate is a Hastr core.

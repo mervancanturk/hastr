@@ -215,7 +215,8 @@ impl AppWindow {
         let target = self.tab_target(at);
         let Some(d) = self.tab_drop.take() else { return false };
         cx.notify();
-        let Some(target) = target.filter(|_| d.moving) else { return false };
+        if !crate::dropzone::takes_release(d.moving, target.is_some()) { return false }
+        let Some(target) = target else { return false };
         match target.fits {
             Err(why) => self.layout_notice("Can't join the tabs", &why, window, cx),
             Ok(()) => match self.model.merge_tab(&d.tab, &target.pane, target.edge) {
@@ -249,7 +250,7 @@ impl AppWindow {
         });
         let this = cx.entity().downgrade();
         div().id("pane-drag-layer").absolute().inset_0()
-            .when(self.pane_drag.is_some() || self.tab_drop.as_ref().is_some_and(|d| d.moving), |d| d.occlude().cursor(CursorStyle::ClosedHand))
+            .when(self.pane_drag.is_some() || self.tab_drop.as_ref().is_some_and(|d| crate::dropzone::occludes(d.moving, d.target.is_some())), |d| d.occlude().cursor(CursorStyle::ClosedHand))
             .children(preview).children(tab_preview).child(canvas(
             |_, _, _| {},
             move |_, _, window, _| {

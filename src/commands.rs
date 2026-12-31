@@ -63,6 +63,8 @@ pub const COMMANDS: &[Command] = &[
     cmd("yayla.move", &[opt("id"), opt("to"), opt("by")], "Move a yayla in the rail (default: the shown one): to a place (1 = first) or by -1 (earlier) / 1 (later). The number keys follow the new order."),
     cmd("yayla.disable", &[req("id")], "Turn a yayla off without removing it: off the rail, skipped by next/prev and the number keys, its spaces show in Herdr meanwhile. Nothing closes. Herdr can't be turned off."),
     cmd("yayla.enable", &[req("id")], "Turn a yayla on again: back on the rail, with its spaces."),
+    cmd("space.pause", &[opt("id")], "Pause a space (default: the shown one) on this device: it hides from every list, search and snapshot while its terminals keep running. Resume it with space.resume or in Settings > Spaces."),
+    cmd("space.resume", &[opt("id")], "Show a paused space again."),
     cmd("machine.disable", &[req("name")], "Turn a machine off on this device without forgetting it: its spaces and agents hide everywhere and it stops syncing; pairing and settings stay. (Unlike yayla.machine, which only hides it in one yayla.)"),
     cmd("machine.enable", &[req("name")], "Turn a machine on again: its spaces show and it syncs."),
     cmd("yayla.remove", &[req("id")], "Remove a yayla; its spaces go to the default yayla (nothing closes)."),

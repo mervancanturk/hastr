@@ -165,6 +165,10 @@ pub struct Book {
     /// pairing and settings stay. (Their yayla picks are kept too.)
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     off: BTreeSet<String>,
+    /// Spaces paused on this device: hidden from every list and search, while
+    /// their terminals keep running. (Their yayla picks are kept too.)
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    paused: BTreeSet<String>,
 }
 
 impl Book {
@@ -177,6 +181,7 @@ impl Book {
             default: HERDR_ID.into(),
             seen: machines.into_iter().map(str::to_owned).collect(),
             off: BTreeSet::new(),
+            paused: BTreeSet::new(),
             yaylas: vec![Yayla::herdr()],
         }
     }
@@ -323,9 +328,22 @@ impl Book {
         if off { self.off.insert(machine.to_owned()) } else { self.off.remove(machine) }
     }
 
-    /// A space of a machine that is turned off.
+    /// A space of a machine that is turned off, or a paused space.
     pub fn hides(&self, space: &Space) -> bool {
-        space.machine.as_deref().is_some_and(|m| self.off.contains(m))
+        self.paused.contains(&space.id) || space.machine.as_deref().is_some_and(|m| self.off.contains(m))
+    }
+
+    pub fn space_paused(&self, space: &str) -> bool {
+        self.paused.contains(space)
+    }
+
+    /// Pause or resume a space. True if that changed anything.
+    pub fn set_space_paused(&mut self, space: &str, paused: bool) -> bool {
+        if paused { self.paused.insert(space.to_owned()) } else { self.paused.remove(space) }
+    }
+
+    pub fn paused_spaces(&self) -> &BTreeSet<String> {
+        &self.paused
     }
 
     pub fn off_machines(&self) -> &BTreeSet<String> {
@@ -557,8 +575,8 @@ impl Book {
     /// Whether a yayla shows a space: the one that picked it (or, from an
     /// older build, tagged it), else Herdr. One space, one yayla.
     pub fn shows_in(&self, y: &Yayla, space: &Space) -> bool {
-        // A machine turned off shows nowhere.
-        if space.machine.as_deref().is_some_and(|m| self.off.contains(m)) {
+        // A machine turned off, or a paused space, shows nowhere.
+        if self.hides(space) {
             return false;
         }
         if y.disabled {
@@ -869,6 +887,35 @@ mod tests {
         let file = dir.join("yayla.json");
         book.save_to(&file).unwrap();
         assert!(load_from(&file).unwrap().unwrap().machine_off("box"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_paused_space_shows_nowhere_and_keeps_its_picks() {
+        let mut book = Book::initial([]);
+        let a = book.add("A").unwrap();
+        let (one, two) = (space("one", None), space("two", None));
+        book.pick(&a, &one.id, true).unwrap();
+        assert!(book.set_space_paused("one", true));
+        assert!(!book.set_space_paused("one", true));
+        assert!(book.hides(&one) && !book.hides(&two));
+        assert!(book.space_paused("one"));
+        // Hidden from every yayla, including Herdr, and not counted.
+        assert_eq!(book.counts([&one, &two]), vec![1, 0]);
+        assert!(book.yaylas().iter().all(|y| !book.shows_in(y, &one)));
+        assert_eq!(book.home_of(&one), None);
+        // Resuming gives it back to the yayla that picked it.
+        assert!(book.set_space_paused("one", false));
+        assert_eq!(book.counts([&one, &two]), vec![1, 1]);
+        // Saved with the book, and resumed.
+        book.set_space_paused("one", true);
+        let dir = std::env::temp_dir().join(format!("hastr-space-paused-{}", fresh_id()));
+        let file = dir.join("yayla.json");
+        book.save_to(&file).unwrap();
+        let mut loaded = load_from(&file).unwrap().unwrap();
+        assert!(loaded.space_paused("one"));
+        assert!(loaded.set_space_paused("one", false));
+        assert!(loaded.paused_spaces().is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 
