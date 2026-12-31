@@ -4,7 +4,7 @@ Hastr's own notes, shown in What's new. Format as Herdr's CHANGELOG.md:
 `## [version] - date`, `<!-- spotlight -->` to open the window once after an
 update, `- **Headline** detail`.
 
-## [0.1.0-beta.5] - unreleased
+## [0.1.0-beta.5] - 2026-12-31
 - **Import from Hattr** Coming from Hattr? Settings › Yaylas (and the welcome screen, when Hattr's folder is there) has Import from Hattr. It lists what it found, asks first, and merges in your settings, yaylas (order, colors, icons, on/off, picks), the keys you changed and the mods you installed. Nothing in Hastr is replaced, a changed file is saved first under `import-backup/`, and Hattr is only read. Passwords, tokens and pairing files are never copied: ssh machines are added again, and a server paired through Cloudflare is listed to pair again.
 - **About** Settings › About shows Hastr's version, links to its source, releases, issues and license, and the credits (Hastr, Hattr by Cityberry, Herdr). From Hattr 0.7.4. The gate also waits for the link's close, so long output isn't cut off.
 
