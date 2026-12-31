@@ -1595,6 +1595,18 @@ fn settings_sections_and_updates(cx: &mut TestAppContext) {
         assert_eq!(tree.contains("st-check-updates"), !disabled, "{tree}");
         assert!(!tree.contains("Check your connection"), "no metadata check failed: {tree}");
     }
+    // HATTR: the About page.
+    let mut p = props();
+    p["section"] = json!("about");
+    let tree = describe(cx, &staged, "frame/settings", true, p, updates("current", "current"), None).unwrap();
+    for expected in [
+        "st-s-about", "Version 0.4.5 · abc1234", "st-about-whats-new", "st-about-check", "st-about-repo",
+        "st-about-license", "st-about-notices", "Hastr is a fork of Hattr", "Hattr is a fork of Herdr",
+        "st-about-releases", "st-about-issues", "st-about-hattr", "Made with Claude Code",
+        "st-about-herdr", "st-about-cityberry", "st-about-author", "Forked by CTK · @mervancanturk",
+    ] {
+        assert!(tree.contains(expected), "missing {expected}: {tree}");
+    }
     eprintln!("settings cases: {:?}", start.elapsed());
 }
 

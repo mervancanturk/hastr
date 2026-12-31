@@ -635,3 +635,30 @@ test("Add a machine closes Settings before opening the settings hand-off", () =>
     ]);
   } finally { Object.assign(globalThis, { window: previous }); }
 });
+
+// HATTR: the About page's links: Hastr's own repo first, then the credits chain.
+test("About links to Hastr's repo, issues, releases and license, and credits Hattr and Herdr", () => {
+  record = true;
+  try {
+    const view = new Settings();
+    const opened: string[] = [];
+    const cx = { notify: () => {}, open_url: (url: string) => opened.push(url) };
+    const open = (id: string) => control(view.about({}), id)!.click!({}, cx);
+    for (const id of ["repo", "releases", "issues", "hattr", "herdr", "cityberry", "author", "license", "notices"]) open(`st-about-${id}`);
+    expect(opened).toEqual([
+      "https://github.com/mervancanturk/hastr",
+      "https://github.com/mervancanturk/hastr/releases",
+      "https://github.com/mervancanturk/hastr/issues",
+      "https://github.com/Cityberry/hattr",
+      "https://github.com/herdrdev/herdr-app",
+      "https://github.com/Cityberry",
+      "https://github.com/mervancanturk",
+      "https://github.com/mervancanturk/hastr/blob/main/LICENSE",
+      "https://github.com/mervancanturk/hastr/blob/main/THIRD-PARTY-NOTICES",
+    ]);
+    // Nothing of the About page points at Cityberry's repo for Hastr's own things.
+    expect(opened.filter((u) => u.includes("Cityberry/hattr"))).toEqual(["https://github.com/Cityberry/hattr"]);
+  } finally {
+    record = false;
+  }
+});

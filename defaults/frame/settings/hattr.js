@@ -1,16 +1,59 @@
 // HATTR: Hastr's additions to Settings, kept apart from Herdr's pages so
 // upstream merges stay small: a yayla's own settings, how a machine is
-// reached, and Hastr's own updates row.
+// reached, Hastr's own updates row, and the About page.
 
-import { div, svg } from "gpui-kit";
+import { div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { appHome, exec, openOverlay, run, yaylas } from "herdr";
+import { appHome, exec, openOverlay, run, updates, yaylas } from "herdr";
 import { MONO } from "./ui.js";
 
 // Only Look, Keyboard and Alerts have a yayla's own settings.
 export const SCOPED = ["look", "keyboard", "alerts"];
 
+const REPO = "https://github.com/mervancanturk/hastr";
+
 export const hattrSettings = {
+  // The About section: which Hastr this is, and where it comes from.
+  about(t) {
+    const h = updates().hattr ?? {};
+    const version = !h.version ? null : `Version ${h.version}${h.commit ? ` \u00b7 ${h.commit}` : " (dev build)"}`;
+    const name = h_flex().gap(10).items_center()
+      .child(div().id("st-about-logo").flex_none()
+        .child(image("frame/welcome/herdr.png").size(40).rounded(9)))
+      .child(v_flex().gap(2)
+        .child(div().text_size(15).font_semibold().child("Hastr"))
+        .when(Boolean(version), (el) => el.child(div().font_family(MONO).text_size(11.5).font_normal().text_color(t.dim).child(version)))
+        .child(div().text_size(11.5).font_normal().text_color(t.muted).child("Made with Claude Code. \ud83e\udde1")));
+    const actions = h_flex().max_w_full().flex_wrap().gap(8)
+      .child(this.button(t, "st-about-whats-new", "What's new", () => run("app.whats_new")))
+      // On the Updates page, where the result shows.
+      .child(this.button(t, "st-about-check", "Check for updates", (_e, cx) => {
+        this.selectSection("updates", cx);
+        this.asked = Date.now();
+        run("app.check_updates");
+        this.followUpdateCheck(cx);
+      }));
+    const link = (id, title, about, url) => this.row(t, title, about,
+      this.button(t, id, "Open", (_e, cx) => cx.open_url(url)));
+    return v_flex().w_full().gap(20)
+      .child(this.card(t, [this.row(t, name, null, actions)]))
+      .child(this.group(t, "Hastr", [
+        link("st-about-repo", "Source code", "Hastr on GitHub.", REPO),
+        link("st-about-releases", "Releases", "Every version, with its notes.", `${REPO}/releases`),
+        link("st-about-issues", "Report a problem", "Open an issue.", `${REPO}/issues`),
+      ]))
+      .child(this.group(t, "Credits", [
+        link("st-about-hattr", "Hastr is a fork of Hattr", "Hattr is Cityberry's free app, itself a fork of Herdr.", "https://github.com/Cityberry/hattr"),
+        link("st-about-herdr", "Hattr is a fork of Herdr", "Built on herdr-app (Apache-2.0).", "https://github.com/herdrdev/herdr-app"),
+        link("st-about-cityberry", "Cityberry", "Cityberry built Hattr for its own daily work and opens it to everyone.", "https://github.com/Cityberry"),
+        link("st-about-author", "Forked by CTK \u00b7 @mervancanturk", null, "https://github.com/mervancanturk"),
+      ], "Hastr is an independent project, not made by, endorsed by or affiliated with the Herdr team, Cityberry or Anthropic. It comes as is, without warranty of any kind, under Apache-2.0."))
+      .child(this.group(t, "Legal", [
+        link("st-about-license", "License", "The license Hastr is released under.", `${REPO}/blob/main/LICENSE`),
+        link("st-about-notices", "Third-party notices", "Licenses of the software and fonts Hastr includes.", `${REPO}/blob/main/THIRD-PARTY-NOTICES`),
+      ]));
+  },
+
   // "all" edits settings.json; a yayla id edits that yayla's own settings
   // (yaylas/<id>.json), which win over settings.json key by key.
   file() {
