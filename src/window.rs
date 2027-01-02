@@ -1856,6 +1856,11 @@ impl AppWindow {
         self.model.order_spaces();
         let (model, live) = (&self.model, &self.live);
         self.swapped.retain(|p, a| model.address_of(p).is_some() && live.contains_key(a));
+        // HATTR: a guest view closes with the terminal it shows (only once core has reported any).
+        if !self.live.is_empty() {
+            let live = &self.live;
+            self.model.prune_guests(|a| live.contains_key(a) || self.born.borrow().contains_key(a));
+        }
         let (mut terms, mods_visible) = self.visible();
         let covered: HashSet<&str> = terms.iter().filter_map(|(slot, _)| slot.strip_suffix(SWAP)).collect();
         let mut displayed: HashSet<String> = terms.iter().filter(|(slot, _)| !covered.contains(slot.as_str())).map(|(slot, _)| slot.clone()).collect();
@@ -2314,6 +2319,11 @@ impl AppWindow {
                     // A mod pane: what it shows, no terminal.
                     if let Some(Content::Mod { name, .. }) = p.content() {
                         panes.push(json!({ "pane": p.id, "terminal": null, "mod": name, "tab": ctx.id, "title": name, "name": p.title, "focused": focused, "zoomed": zoomed, "movable": self.pane_movable(&p.id) }));
+                        continue;
+                    }
+                    // A guest: a view of another tab's terminal, listed apart so no list counts it twice.
+                    if p.guest {
+                        panes.push(json!({ "pane": p.id, "terminal": null, "guest": p.terminal(), "tab": ctx.id, "title": "", "name": p.title, "focused": focused, "zoomed": zoomed, "movable": self.pane_movable(&p.id) }));
                         continue;
                     }
                     let Some(addr) = p.terminal() else { continue };
@@ -2806,7 +2816,7 @@ impl AppWindow {
             return false;
         }
         let missing = self.model.tabs().flat_map(|c| c.root.terminals()).chain(self.chrome.terminals())
-            .filter_map(|n| n.terminal().filter(|a| !self.live.contains_key(*a) && !self.just_born(a)).map(|a| (n.id.clone(), a.to_owned())))
+            .filter_map(|n| n.owned_terminal().filter(|a| !self.live.contains_key(*a) && !self.just_born(a)).map(|a| (n.id.clone(), a.to_owned())))
             .collect::<Vec<_>>();
         if !missing.is_empty() && !self.checking_closed {
             self.check_closed(missing, window, cx);
@@ -3309,6 +3319,24 @@ impl AppWindow {
             target: LaunchTarget::Split { target, axis },
             machine: on, space, tab: ctx, pane: new, focus: true, argv, cwd, follow, size,
         })
+    }
+
+    /// HATTR: a terminal of another space of the shown yayla as a pane beside the target
+    /// (default: the focused pane). The terminal stays where it lives; only a view is added.
+    fn split_guest(&mut self, pane: Option<String>, axis: Axis, terminal: &str) -> Result<Value, String> {
+        let target = pane.or_else(|| self.model.focused_pane()).ok_or("no pane to split")?;
+        if !self.live.contains_key(terminal) {
+            return Err(format!("no running terminal {terminal:?}"));
+        }
+        if let Some(owner) = self.model.pane_of(terminal).and_then(|p| self.model.space_of(&p))
+            && self.yayla.hides(owner)
+        {
+            return Err("that terminal is in a space of another yayla".into());
+        }
+        let machine = self.model.space_of(&target).and_then(|s| s.machine.clone());
+        self.require_document(machine.as_deref())?;
+        let new = self.model.split_guest(&target, axis, terminal)?;
+        Ok(json!({ "pane": new, "terminal": terminal }))
     }
 
     /// A mod as a pane beside the target (a viewer next to the shell).
@@ -3884,7 +3912,7 @@ impl AppWindow {
                     self.prepare_tab(Self::owned(args, "space"), title, folder, argv, task, focus, window)?
                 }
             }
-            "pane.split" if Self::arg(args, "mod").is_none() => {
+            "pane.split" if Self::arg(args, "mod").is_none() && Self::arg(args, "terminal").is_none() => {
                 self.prepare_split(Self::owned(args, "pane"), Self::split_axis(args)?, Self::argv(args), None, window)?
             }
             "terminal.open" => {
@@ -4107,28 +4135,27 @@ impl AppWindow {
                 self.save_yayla();
                 if self.yayla.current_id() != was { self.reload_config(window, cx); } else { self.publish(cx); }
             }
-            // HATTR: the board, a window of live terminals from any space (board.rs).
-            "board.add" | "board.remove" | "board.clear" => {
-                let rows = movable::kept_spec(&self.layout_name, board::KEY).map(|s| board::rows_of(&s)).unwrap_or_default();
-                let next = match name {
-                    "board.clear" => Ok(Vec::new()),
-                    "board.remove" => Ok(board::remove(&rows, Self::arg(a, "terminal").unwrap_or_default())),
-                    _ => {
-                        let terminal = Self::arg(a, "terminal").unwrap_or_default();
-                        if !self.live.contains_key(terminal) { return self.fail(format!("no running terminal {terminal:?}")) }
-                        match board::Dir::parse(Self::arg(a, "direction")) {
-                            Ok(dir) => board::add(&rows, terminal, dir),
-                            Err(e) => Err(e),
-                        }
-                    }
-                };
-                match next {
-                    Ok(next) => {
-                        self.set_board(next, window, cx);
-                        self.answer(Ok(json!({ "tiles": board::count(&movable::kept_spec(&self.layout_name, board::KEY).map(|s| board::rows_of(&s)).unwrap_or_default()) })));
-                    }
+            // HATTR: the board, terminals of other spaces split into this tab (board.rs).
+            "board.add" => {
+                let axis = match board::axis(Self::arg(a, "direction")) {
+                    Ok(axis) => axis,
                     Err(e) => return self.fail(e),
+                };
+                let r = self.split_guest(Self::owned(a, "pane"), axis, Self::arg(a, "terminal").unwrap_or_default());
+                self.answer(r);
+            }
+            "board.remove" | "board.clear" => {
+                let Some(tab) = Self::owned(a, "pane").and_then(|p| self.model.tab_of(&p).map(|c| c.id.clone())).or_else(|| active_ctx.clone()) else { return self.fail("no tab") };
+                let only = if name == "board.remove" { Some(Self::arg(a, "terminal").unwrap_or_default()) } else { None };
+                let closed = self.model.drop_guests(&tab, only);
+                // The beta.7 board window, if one was kept, goes too.
+                if name == "board.clear" {
+                    if let Some(id) = self.overlays.iter().find(|o| o.key.as_deref() == Some("board")).map(|o| o.id.clone()) {
+                        self.remove_overlay(&id, window, cx);
+                    }
+                    movable::forget(&self.layout_name, "board");
                 }
+                self.answer(Ok(json!({ "closed": closed })));
             }
             // HATTR: pause a space on this device: hidden everywhere, its terminals keep running.
             "space.pause" | "space.resume" => {
@@ -4258,6 +4285,11 @@ impl AppWindow {
                     Ok(axis) => axis,
                     Err(error) => return self.fail(error),
                 };
+                // HATTR: `terminal`: split with a terminal that lives in another space (a guest view).
+                if let Some(terminal) = Self::owned(a, "terminal") {
+                    let r = self.split_guest(Self::owned(a, "pane"), axis, &terminal);
+                    return self.answer(r);
+                }
                 let Some(name) = Self::owned(a, "mod") else { return };
                 let r = self.split_mod(Self::owned(a, "pane"), axis, name, a.get("props").cloned().unwrap_or(Value::Null));
                 self.answer(r);
@@ -5166,18 +5198,6 @@ impl AppWindow {
         cx.notify();
     }
 
-    /// Shows the board with these rows (none: closes it). The window is kept, so it returns after a restart.
-    fn set_board(&mut self, rows: board::Rows, window: &mut Window, cx: &mut Context<Self>) {
-        if rows.is_empty() {
-            if let Some(id) = self.overlays.iter().find(|o| o.key.as_deref() == Some(board::KEY)).map(|o| o.id.clone()) {
-                self.remove_overlay(&id, window, cx);
-            }
-            movable::forget(&self.layout_name, board::KEY);
-            return;
-        }
-        self.open_overlay(mods::new_overlay_id(), board::spec(&rows), window, cx);
-    }
-
     fn peek_terminal(&mut self, address: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.close_overlay("terminal-peek", window, cx);
         self.open_overlay("terminal-peek".into(), json!({
@@ -5379,7 +5399,7 @@ impl AppWindow {
                     .tabs
                     .iter()
                     .map(|c| {
-                        let terms: Vec<Value> = c.root.terminals().iter().filter_map(|n| Some(terminal(&n.id, n.terminal()?))).collect();
+                        let terms: Vec<Value> = c.root.terminals().iter().filter_map(|n| Some(terminal(&n.id, n.owned_terminal()?))).collect();
                         json!({ "id": c.id, "name": Model::tab_name(p, c), "active": Some(&c.id) == active.as_ref(), "settled": c.settled.is_some(), "terminals": terms })
                     })
                     .collect();

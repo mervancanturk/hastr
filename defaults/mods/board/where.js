@@ -2,7 +2,7 @@
 
 // Where a terminal lives: its space and tab, for the bar's second line.
 export function whereIs(terminal, spaces, all) {
-  const pane = all.find((p) => p.terminal === terminal);
+  const pane = all.find((p) => p.terminal === terminal && !p.guest);
   if (!pane) return null;
   const space = spaces.find((s) => (s.tabs ?? []).some((c) => c.id === pane.tab));
   const tab = space?.tabs.find((c) => c.id === pane.tab);

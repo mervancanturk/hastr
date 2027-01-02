@@ -8,7 +8,7 @@ export function openedTerminals(spaces, panes) {
     const rows = [];
     for (const tab of space.tabs ?? []) {
       for (const pane of panes ?? []) {
-        if (pane.tab !== tab.id || !pane.terminal) continue;
+        if (pane.tab !== tab.id || !pane.terminal || pane.guest) continue;
         const name = pane.name || pane.program?.name || pane.title || pane.terminal;
         rows.push({ terminal: pane.terminal, label: name, tab: tab.name || tab.id, space: space.name });
       }

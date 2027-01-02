@@ -457,6 +457,12 @@ impl Model {
         if tab.root.panes().len() < 2 {
             return Err("that is the tab's only pane".into());
         }
+        if tab.root.find(pane).is_some_and(|n| n.guest) {
+            return Err("that pane only shows a terminal of another space: take it off with pane.close".into());
+        }
+        if tab.root.panes().iter().all(|n| n.guest || n.id == pane) {
+            return Err("the guest panes stay with a pane of this tab".into());
+        }
         let (tab_id, name) = (tab.id.clone(), tab.name.clone());
         let space = self.space_of(&tab_id).map(|s| (s.id.clone(), s.machine.clone())).ok_or("no space")?;
         let new_tab = self.fresh_id_on("c", space.1.as_deref());
@@ -500,6 +506,13 @@ impl Model {
         // One pane left is all there is to show: the zoom ends with the split.
         if c.zoomed.as_deref() == Some(pane_id) || c.root.panes().len() < 2 {
             c.zoomed = None;
+        }
+        // A tab left with only guest views has nothing of its own to show: it goes too.
+        if c.root.panes().iter().all(|n| n.guest) {
+            let guests: Vec<String> = c.root.panes().iter().map(|n| n.id.clone()).collect();
+            for g in guests {
+                c.root.remove(&g);
+            }
         }
         if !c.root.panes().is_empty() {
             c.before.retain(|p| p != pane_id);
@@ -609,11 +622,63 @@ impl Model {
 
     /// The address shown in a pane block.
     pub fn address_of(&self, pane_id: &str) -> Option<String> {
-        self.tabs().find_map(|c| c.root.find(pane_id)).and_then(|n| n.terminal()).map(str::to_owned)
+        self.tabs().find_map(|c| c.root.find(pane_id)).and_then(|n| n.owned_terminal()).map(str::to_owned)
     }
 
+    /// The pane that owns a terminal (a guest view of it doesn't count).
     pub fn pane_of(&self, address: &str) -> Option<String> {
-        self.tabs().flat_map(|c| c.root.terminals()).find(|n| n.terminal() == Some(address)).map(|n| n.id.clone())
+        self.tabs().flat_map(|c| c.root.terminals()).find(|n| n.owned_terminal() == Some(address)).map(|n| n.id.clone())
+    }
+
+    /// HATTR: splits `target` with a guest pane showing `terminal`, a terminal
+    /// that lives elsewhere. Nothing moves: the terminal keeps its own pane.
+    /// Returns the new pane's id. A refusal changes nothing.
+    pub fn split_guest(&mut self, target: &str, axis: Axis, terminal: &str) -> Result<String, String> {
+        let tab = self.tab_of(target).ok_or_else(|| format!("no pane {target:?}"))?;
+        if !tab.root.find(target).is_some_and(Node::is_pane) {
+            return Err(format!("no pane {target:?}"));
+        }
+        let shown: Vec<&str> = tab.root.terminals().iter().filter_map(|n| n.terminal()).collect();
+        if let Some(why) = crate::board::refusal(tab.root.panes().len(), &shown, terminal) {
+            return Err(why);
+        }
+        let machine = self.space_of(target).and_then(|s| s.machine.clone());
+        let id = self.fresh_id_on("p", machine.as_deref());
+        if !self.split_with(target, axis, Node::guest(id.clone(), terminal)) {
+            return Err(format!("no pane {target:?}"));
+        }
+        Ok(id)
+    }
+
+    /// The guest panes of a tab as (pane, terminal).
+    pub fn guests(&self, tab: &str) -> Vec<(String, String)> {
+        self.tab(tab).map(|c| {
+            c.root.terminals().iter().filter(|n| n.guest).filter_map(|n| Some((n.id.clone(), n.terminal()?.to_owned()))).collect()
+        }).unwrap_or_default()
+    }
+
+    /// Takes the guest panes showing `terminal` (none: all) out of a tab. Only views close.
+    pub fn drop_guests(&mut self, tab: &str, terminal: Option<&str>) -> usize {
+        let doomed: Vec<String> = self.guests(tab).into_iter().filter(|(_, t)| terminal.is_none_or(|x| x == t)).map(|(p, _)| p).collect();
+        for pane in &doomed {
+            self.remove_pane(pane);
+        }
+        doomed.len()
+    }
+
+    /// Guest views of terminals that are gone (`alive` says which still run) close with them.
+    pub fn prune_guests(&mut self, alive: impl Fn(&str) -> bool) -> bool {
+        let ids: Vec<String> = self.tabs().map(|c| c.id.clone()).collect();
+        let mut changed = false;
+        for id in ids {
+            for (pane, terminal) in self.guests(&id) {
+                if !alive(&terminal) {
+                    self.remove_pane(&pane);
+                    changed = true;
+                }
+            }
+        }
+        changed
     }
 
     /// Every terminal in every tab, in space → tab → pane order.
@@ -747,7 +812,7 @@ pub fn now_ms() -> u64 {
 }
 
 pub fn addresses(node: &Node) -> Vec<String> {
-    node.terminals().iter().filter_map(|n| n.terminal().map(str::to_owned)).collect()
+    node.terminals().iter().filter_map(|n| n.owned_terminal().map(str::to_owned)).collect()
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -829,6 +894,100 @@ mod tests {
         assert_eq!(names.iter().map(String::as_str).collect::<Vec<_>>(), ["1", "review", "3"]);
         m.space_mut("p1").unwrap().name = "api".into();
         assert_eq!(m.space_name(m.space("p1").unwrap(), "/home/me"), "api");
+    }
+
+    // ---- guests: a terminal of another space split into this tab's layout ----
+
+    fn two_spaces() -> Model {
+        let mut m = Model::default();
+        m.add_space("s1", "api", "/src", Tab::new("c1", "", "x1", "t1"));
+        m.add_space("s2", "docs", "/docs", Tab::new("c2", "", "x2", "t2"));
+        m.select_tab("c1");
+        m
+    }
+
+    #[test]
+    fn a_guest_splits_the_current_tab_in_place_and_the_terminal_stays_home() {
+        let mut m = two_spaces();
+        let g = m.split_guest("x1", Axis::Row, "t2").unwrap();
+        // One tab, two panes side by side; nothing left the other space.
+        let tab = m.tab("c1").unwrap();
+        assert_eq!(tab.root.panes().len(), 2);
+        assert!(tab.root.walk().iter().any(|n| n.axis() == Some(Axis::Row) && n.children().iter().filter(|c| c.is_pane()).count() == 2));
+        assert_eq!(tab.focused.as_deref(), Some(g.as_str()));
+        assert_eq!(m.tab("c2").unwrap().root.panes().len(), 1);
+        assert_eq!(m.pane_of("t2").as_deref(), Some("x2"));
+        assert_eq!(m.address_of(&g), None);
+        assert_eq!(m.guests("c1"), vec![(g.clone(), "t2".to_string())]);
+        assert_eq!(addresses(&m.tab("c1").unwrap().root), vec!["t1".to_string()]);
+        // A down split makes a column.
+        let mut d = two_spaces();
+        d.split_guest("x1", Axis::Column, "t2").unwrap();
+        let root = &d.tab("c1").unwrap().root;
+        assert_eq!(root.panes().len(), 2);
+        assert!(root.walk().iter().any(|n| n.axis() == Some(Axis::Column) && n.children().iter().filter(|c| c.is_pane()).count() == 2));
+    }
+
+    #[test]
+    fn removing_a_guest_or_closing_its_tab_never_returns_its_terminal_to_kill() {
+        let mut m = two_spaces();
+        let g = m.split_guest("x1", Axis::Row, "t2").unwrap();
+        assert_eq!(m.drop_guests("c1", Some("t2")), 1);
+        assert!(m.guests("c1").is_empty());
+        assert_eq!(m.tab("c1").unwrap().root.panes().len(), 1);
+        assert!(m.tab("c2").is_some() && m.pane_of("t2").is_some());
+        // Closing a tab that holds a guest returns only its own terminals.
+        m.split_guest("x1", Axis::Row, "t2").unwrap();
+        let (doomed, _) = m.remove_tab("c1");
+        assert_eq!(doomed, vec!["t1".to_string()]);
+        assert!(m.pane_of("t2").is_some());
+        let _ = g;
+    }
+
+    #[test]
+    fn a_screen_holds_six_panes_and_a_terminal_only_once() {
+        let mut m = Model::default();
+        m.add_space("s1", "api", "/src", Tab::new("c1", "", "x1", "t1"));
+        for i in 2..=7 {
+            m.add_space(&format!("s{i}"), "", "/", Tab::new(&format!("c{i}"), "", &format!("x{i}"), &format!("t{i}")));
+        }
+        m.select_tab("c1");
+        for i in 2..=6 {
+            m.split_guest("x1", Axis::Row, &format!("t{i}")).unwrap();
+        }
+        assert_eq!(m.tab("c1").unwrap().root.panes().len(), 6);
+        let before = m.tab("c1").unwrap().root.clone();
+        assert!(m.split_guest("x1", Axis::Row, "t7").unwrap_err().contains("at most 6"));
+        assert_eq!(m.tab("c1").unwrap().root, before);
+        assert!(m.drop_guests("c1", Some("t3")) == 1);
+        assert!(m.split_guest("x1", Axis::Row, "t2").unwrap_err().contains("already"));
+        assert!(m.split_guest("x1", Axis::Row, "t1").unwrap_err().contains("already"));
+        assert!(m.split_guest("nope", Axis::Row, "t7").is_err());
+    }
+
+    #[test]
+    fn guests_close_with_their_terminal_and_a_hollow_tab_goes() {
+        let mut m = two_spaces();
+        m.split_guest("x1", Axis::Row, "t2").unwrap();
+        assert!(!m.prune_guests(|t| t == "t1" || t == "t2"));
+        assert!(m.prune_guests(|t| t == "t1"));
+        assert!(m.guests("c1").is_empty());
+        // Closing the owner pane of a tab leaves only guests: the tab closes, the guests' terminals live on.
+        let mut m = two_spaces();
+        m.split_guest("x1", Axis::Row, "t2").unwrap();
+        let (tab_closed, _) = m.remove_pane("x1");
+        assert!(tab_closed);
+        assert!(m.tab("c1").is_none());
+        assert!(m.pane_of("t2").is_some());
+    }
+
+    #[test]
+    fn a_guest_cannot_be_popped_out_into_a_tab_of_its_own() {
+        let mut m = two_spaces();
+        let g = m.split_guest("x1", Axis::Row, "t2").unwrap();
+        assert!(m.pop_pane(&g).is_err());
+        assert!(m.pop_pane("x1").is_err());
+        assert_eq!(m.tab("c1").unwrap().root.panes().len(), 2);
     }
 
     #[test]

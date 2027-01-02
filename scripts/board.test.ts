@@ -51,3 +51,12 @@ test("going to a board terminal selects its yayla first only when it is somewher
   expect(goTo("t99", spaces, panes, [], run)).toBe(false);
   expect(ran).toEqual([]);
 });
+
+test("a guest view of another tab's terminal is not offered again and is never where its terminal lives", async () => {
+  const { openedTerminals } = await load("new-menu/opened.js", "openedTerminals");
+  const { whereIs } = await load("board/where.js", "whereIs");
+  const withGuest = [{ pane: "g1", tab: "c3", terminal: null, guest: "t1" }, { pane: "g2", tab: "c3", terminal: "t1", guest: true }, ...panes];
+  const groups = openedTerminals(spaces, withGuest);
+  expect(groups.find((g: any) => g.space === "docs").rows.map((r: any) => r.terminal)).toEqual(["t4"]);
+  expect(whereIs("t1", spaces, withGuest).space.name).toBe("api");
+});

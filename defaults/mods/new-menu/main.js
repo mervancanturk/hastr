@@ -86,11 +86,11 @@ export default class NewMenu extends View {
     const groups = openedTerminals(spaces(), panes());
     return v_flex().min_h(0).w_full().h(512).bg(t.popover).p(5).text_size(12.8).id("new-menu-opened").track_focus(this.handle)
       .on_key_down((e, cx) => { if (e.key === "escape") { this.picking = false; cx.notify(); } })
-      .child(div().px(9).pt(6).pb(4).text_size(11).text_color(t.dim).child(`Put on the board, ${board === "down" ? "below" : "to the right"} (nothing moves)`))
+      .child(div().px(9).pt(6).pb(4).text_size(11).text_color(t.dim).child(`Split ${board === "down" ? "below" : "right"} with a terminal (it stays in its space)`))
       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
         .children(groups.flatMap(g => [
           div().px(9).pt(6).pb(2).text_size(11).font_semibold().text_color(t.muted).child(g.space),
-          ...g.rows.map(r => this.row(`opened-${r.terminal}`, div().w(14), `${r.label}`, () => run("board.add", { terminal: r.terminal, direction: board }), r.tab)),
+          ...g.rows.map(r => this.row(`opened-${r.terminal}`, div().w(14), `${r.label}`, () => { closeOverlay(props().overlay); run("pane.split", { direction: board, pane: props().pane, terminal: r.terminal }); }, r.tab)),
         ]))
         .when(groups.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child("No terminals are open."))));
   }

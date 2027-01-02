@@ -531,6 +531,11 @@ pub struct Node {
     pub max: Option<f32>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub hidden: bool,
+    /// HATTR: a terminal block that only shows a terminal living in another
+    /// tab (a guest). It draws and takes keys like any pane, but the terminal
+    /// is not its own: closing the pane or its tab never ends the terminal.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub guest: bool,
     /// A name for people: tab captions use it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
@@ -632,6 +637,7 @@ impl Node {
             min: None,
             max: None,
             hidden: false,
+            guest: false,
             title: None,
             background: None,
             border: None,
@@ -660,6 +666,18 @@ impl Node {
 
     pub fn block(id: impl Into<String>, content: Content) -> Node {
         Node::new(id, Kind::Block { content })
+    }
+
+    /// A pane that shows a terminal owned by another tab.
+    pub fn guest(id: impl Into<String>, terminal: impl Into<String>) -> Node {
+        let mut node = Node::block(id, Content::Terminal { terminal: terminal.into() });
+        node.guest = true;
+        node
+    }
+
+    /// The terminal this pane owns: none for a guest.
+    pub fn owned_terminal(&self) -> Option<&str> {
+        if self.guest { None } else { self.terminal() }
     }
 
     pub fn container(id: impl Into<String>, axis: Axis, children: Vec<Node>) -> Node {
@@ -1099,6 +1117,31 @@ mod tests {
 
     fn term(id: &str) -> Node {
         Node::block(id, Content::Terminal { terminal: format!("t-{id}") })
+    }
+
+    #[test]
+    fn a_guest_block_round_trips_and_owns_no_terminal() {
+        let g = Node::guest("g", "t9");
+        assert_eq!(g.terminal(), Some("t9"));
+        assert_eq!(g.owned_terminal(), None);
+        assert!(g.is_pane());
+        let json = serde_json::to_string(&g).unwrap();
+        assert!(json.contains("\"guest\":true"));
+        let back: Node = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, g);
+        // An ordinary pane writes no guest field and reads back as its owner.
+        let own = term("a");
+        assert!(!serde_json::to_string(&own).unwrap().contains("guest"));
+        assert_eq!(own.owned_terminal(), Some("t-a"));
+        let mut root = Node::container("r", Axis::Row, vec![term("a")]);
+        assert!(root.split("a", Axis::Row, g.clone(), "c".into()));
+        let back: Node = serde_json::from_str(&serde_json::to_string(&root).unwrap()).unwrap();
+        assert_eq!(back.panes().len(), 2);
+        assert!(back.find("g").unwrap().guest);
+        // Removing the guest beside it leaves the owner alone in its place.
+        let mut back = back;
+        back.remove("g");
+        assert_eq!(back.panes().len(), 1);
     }
 
     #[test]
