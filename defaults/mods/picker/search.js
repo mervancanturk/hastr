@@ -2,7 +2,7 @@
 // mods/picker/ and frame/palette/ (an app can't import outside its folder); a
 // test keeps the two identical. Edit both together.
 import { h_flex } from "gpui-base";
-import { allAgents, allSpaces, panes, terminals, yaylas } from "herdr";
+import { allAgents, allSpaces, machines, panes, terminals, yaylas } from "herdr";
 
 // A row reads what the tab bar reads: clean() and label() are the tabs mod's.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
@@ -22,6 +22,35 @@ export function label(tab, lead) {
 export function ownerOf(w, list) {
   const mine = w.yaylas ?? [];
   return list.find((y) => y.current && mine.includes(y.id)) ?? list.find((y) => mine.includes(y.id)) ?? list.find((y) => y.default) ?? null;
+}
+
+/**
+ * Machines whose name contains every word (only while typing): what choosing one
+ * does is `machineTarget`. `first` is its first space, if it has one to show.
+ */
+export function searchMachines(words) {
+  if (!words.length) return [];
+  const spaces = allSpaces();
+  const list = yaylas();
+  return machines()
+    .filter((m) => m.name && words.every((w) => m.name.toLowerCase().includes(w)))
+    .map((m) => {
+      const first = m.disabled ? null : spaces.find((w) => w.machine === m.name) ?? null;
+      return { name: m.name, disabled: Boolean(m.disabled), layout: m.layout, first, owner: first ? ownerOf(first, list) : null };
+    });
+}
+
+/** A machine turned off (or with no space yet) shows its status in Settings; else its first space opens. */
+export function machineTarget(m) {
+  return m.first
+    ? { name: "space.select", args: { id: m.first.id } }
+    : { name: "app.settings", args: { section: "machines" } };
+}
+
+export function machineNote(m) {
+  if (m.disabled) return "turned off \u00b7 see Settings";
+  if (!m.first) return m.layout === "ready" ? "no spaces yet \u00b7 see Settings" : `${m.layout ?? "unknown"} \u00b7 see Settings`;
+  return "open its first space";
 }
 
 function by(items, key) {

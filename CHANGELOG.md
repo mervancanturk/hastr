@@ -4,6 +4,12 @@ Hastr's own notes, shown in What's new. Format as Herdr's CHANGELOG.md:
 `## [version] - date`, `<!-- spotlight -->` to open the window once after an
 update, `- **Headline** detail`.
 
+## [0.1.0-beta.7] - 2027-01-02
+- **Board: terminals from other spaces in one window** Hover a pane's header and there are two new buttons, the split icons with a star. They open the new-terminal menu with an extra row, Select from opened, which lists the spaces, tabs and terminals of the shown yayla; choosing one puts that terminal on the board, a movable window of live tiles (right of the last tile, or below). Nothing moves and nothing closes: the terminal stays in its own space, and taking a tile off the board (its x) only closes that view; its arrow goes to the terminal's own tab. The board keeps at most 6 tiles, comes back after a restart, and its tiles take input. It is a window over the layout, not a split inside the tab, so it covers part of the screen until you move it. Commands: `board.add`, `board.remove`, `board.clear`.
+- **Pop a pane out with a key** `Ctrl+Shift+Y` (`Cmd+Shift+Y` on macOS) runs `pane.pop`, the reverse of joining tabs; right-click Move to its own tab does the same. A keys.json you never edited gets the key automatically.
+- **Machines in search** Type a machine's name in Go to… (Ctrl+Shift+K) or the command palette (Ctrl+Shift+P): it lists the machine. Choosing it opens its first space (in its yayla); a machine that is turned off, or has no space, opens its page in Settings.
+- **Coming from Hattr on Windows** The welcome screen now notices a Hattr folder on Windows too (`%USERPROFILE%\.config\hattr-app`, then `%APPDATA%\hattr-app`) and offers Import from Hattr.
+
 ## [0.1.0-beta.6] - 2026-12-31
 - **Drag a tab onto another to split** Press a tab in the tab bar and drag it onto the shown tab: the right half makes a split to its right, the bottom half one below (highlighted while you drag; Esc cancels). All its panes come along, no terminal closes, and at most 6 panes fit on a screen (a 7th is refused with a note). The tab context menu has "Join previous tab, right/below" and a pane's has "Move to its own tab" for the reverse; the commands are `tab.merge` and `pane.pop`.
 - **Pause a space** Right-click a space and choose Pause (or run `space.pause`): it disappears from the sidebar, search, the picker and every list on this device, while its terminals keep running and nothing closes. Settings › Spaces lists the paused ones with Resume (`space.resume`). Pausing is kept on this device only.

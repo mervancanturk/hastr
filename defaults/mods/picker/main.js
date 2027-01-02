@@ -6,7 +6,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { searchTabs, orderGroups, yaylaTag } from "./search.js";
+import { searchTabs, orderGroups, yaylaTag, searchMachines, machineTarget, machineNote } from "./search.js";
 import { allSpaces, yaylas, run, hc, theme, settings, props, closeOverlay, openOverlay, shared, setShared } from "herdr";
 
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
@@ -91,6 +91,8 @@ export default class Picker extends View {
       if (quiet.length) out.push({ kind: "earlier", count: quiet.length });
       if (this.showEarlier) for (const group of quiet) add(group, false);
     }
+    // HATTR: a machine whose name matches (it opens its first space, or shows its status).
+    for (const m of searchMachines(words)) out.push({ kind: "machine", ...m });
     out.push({ kind: "new" });
     out.push({ kind: "space", machine: null });
     for (const m of this.machines) out.push({ kind: "space", machine: m });
@@ -111,6 +113,11 @@ export default class Picker extends View {
       // HATTR: a space of another yayla: show that yayla first, then the tab.
       if (r.owner && !r.owner.current) run("yayla.select", { id: r.owner.id });
       run("tab.select", { id: r.ctx.id });
+    }
+    else if (r.kind === "machine") {
+      if (r.owner && !r.owner.current) run("yayla.select", { id: r.owner.id });
+      const target = machineTarget(r);
+      run(target.name, target.args);
     }
     else if (r.kind === "new") run("tab.new");
     else if (r.kind === "space") run("space.new", { machine: r.machine ?? "" });
@@ -184,6 +191,14 @@ export default class Picker extends View {
           .child(`earlier: ${r.count} quiet space${r.count > 1 ? "s" : ""} ${this.showEarlier ? "▴" : "▾"}`);
       }
       const on = r === sel;
+      if (r.kind === "machine") {
+        return h_flex().id(`pk-machine-${r.name}`).mx(4).px(10).h(32).items_center().rounded(7).gap(8).text_color(t.muted).cursor_pointer()
+          .when(on, (el) => el.bg(t.hover)).hover((s) => s.bg(t.hover)).on_click(() => this.go(r))
+          .child(svg("mods/workspace-chrome/server.svg").size(13).flex_none().text_color(t.dim))
+          .child(div().flex_1().truncate().text_color(r.disabled ? t.dim : t.foreground).child(r.name))
+          .child(div().text_size(11).text_color(t.dim).child(machineNote(r)))
+          .when(Boolean(r.owner) && !r.owner.current, (el) => el.child(yaylaTag(t, r.owner)));
+      }
       if (r.kind === "new" || r.kind === "space") {
         const label = r.kind === "new" ? "new tab" : r.machine ? `new space on ${r.machine}` : "new space";
         return h_flex()

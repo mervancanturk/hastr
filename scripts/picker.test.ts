@@ -27,11 +27,12 @@ let testPanes: any[] = [];
 let testAgents: any[] = [];
 let testTerms: any[] = [];
 let testYaylas: any[] = [];
+let testMachines: any[] = [];
 let closed = 0;
 const values: Record<string, any> = {
   View: class {}, div: element, svg: element, v_flex: element, h_flex: element,
   Input: { new: element }, InputState: { new: () => ({ handlers: {} as Record<string, any>, on(name: string, handler: any) { this.handlers[name] = handler; }, focus() {} }) },
-  allAgents: () => testAgents, panes: () => testPanes, allSpaces: () => testSpaces, yaylas: () => testYaylas, terminals: () => testTerms, theme: () => ({ hover: "hover" }),
+  allAgents: () => testAgents, panes: () => testPanes, allSpaces: () => testSpaces, yaylas: () => testYaylas, machines: () => testMachines, terminals: () => testTerms, theme: () => ({ hover: "hover" }),
   settings: () => ({ zoom: 1.2 }), props: () => ({}), shared: () => ({}),
   setShared() {}, closeOverlay() { closed++; }, openOverlay() {}, run(...args: unknown[]) { commands.push(args); }, hc() {},
 };
@@ -44,6 +45,7 @@ function picker(machines = 12) {
   testAgents = [];
   testTerms = [];
   testYaylas = [];
+  testMachines = [];
   closed = 0;
   const view = new Picker();
   view.init({}, cx);
@@ -397,4 +399,27 @@ test("the picker and the palette share one copy of the cross-yayla search", asyn
   const a = await readFile(new URL("../defaults/mods/picker/search.js", import.meta.url), "utf8");
   const b = await readFile(new URL("../defaults/frame/palette/search.js", import.meta.url), "utf8");
   expect(b).toBe(a);
+});
+
+// HATTR: a machine's name is searchable (an open one shows its first space, an off one its status).
+test("picker finds machines by name: open its first space in its yayla, or show status when off", () => {
+  const view = picker(0);
+  const herdr = { id: "herdr", name: "Herdr", short: "He", current: true, default: true };
+  const work = { id: "work", name: "Work", short: "Wk", current: false };
+  testYaylas = [herdr, work];
+  testSpaces = [{ id: "s1", name: "api", machine: "abox", yaylas: ["work"], tabs: [{ id: "c1", name: "x" }] }];
+  testMachines = [{ name: "abox", layout: "ready", disabled: false }, { name: "dbox", layout: "ready", disabled: true }, { name: null, layout: "ready", disabled: false }];
+  // Nothing typed: no machine rows.
+  expect(find(search(view, ""), "pk-machine-abox")).toBeUndefined();
+  commands.length = 0;
+  let tree = search(view, "abox");
+  expect(find(tree, "pk-machine-abox")).toBeDefined();
+  expect(find(tree, "pk-machine-dbox")).toBeUndefined();
+  view.go(view.rows().find((r: any) => r.kind === "machine"), cx);
+  expect(commands).toEqual([["yayla.select", { id: "work" }], ["space.select", { id: "s1" }]]);
+  commands.length = 0;
+  tree = search(view, "dbox");
+  expect(find(tree, "pk-machine-dbox")).toBeDefined();
+  view.go(view.rows().find((r: any) => r.kind === "machine"), cx);
+  expect(commands).toEqual([["app.settings", { section: "machines" }]]);
 });

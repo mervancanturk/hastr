@@ -25,6 +25,7 @@ const icons: string[] = [];
 let dark = true;
 const home = "/home/app";
 let spacesNow: any[] = [];
+let machinesNow: any[] = [];
 let yaylasNow: any[] = [];
 const ran: unknown[][] = [];
 let disk: Record<string, string> = {};
@@ -41,7 +42,7 @@ const values = {
   ], layouts: () => ["main", "win98"], shared: () => "main",
   themes: () => shipped.map(([name, light]) => ({ name, light })), settings: () => ({ dark }),
   appHome: () => home,
-  allSpaces: () => spacesNow, allAgents: () => [], panes: () => [], terminals: () => [], yaylas: () => yaylasNow,
+  allSpaces: () => spacesNow, allAgents: () => [], panes: () => [], terminals: () => [], yaylas: () => yaylasNow, machines: () => machinesNow,
   InputState: { new: () => ({ on() {}, focus() {}, value: () => "" }) },
   run: (...args: unknown[]) => { ran.push(args); }, closeOverlay: () => {}, props: () => ({}),
   readdir: async (path: string) => {
@@ -301,4 +302,29 @@ test("typing searches tabs and yaylas of every yayla; choosing one shows its yay
   ran.length = 0;
   view.go(view.rows().find((r: any) => r.e.args?.id === "t1").e);
   expect(ran).toEqual([["tab.select", { id: "t1" }]]);
+});
+
+// HATTR: machines are found by name in the palette too; same choice as in the picker.
+test("typing a machine's name lists it: its first space (in its yayla), or Settings when it is off", () => {
+  const herdr = { id: "h", name: "Herdr", short: "H", current: true, default: true };
+  const work = { id: "w", name: "Work", short: "W", current: false, default: false };
+  yaylasNow = [herdr, work];
+  spacesNow = [{ id: "s2", name: "beta", machine: "box", status: "", active: false, yaylas: ["w"], tabs: [{ id: "t2", name: "x", named: true, active: false, status: "idle" }] }];
+  machinesNow = [{ name: "box", layout: "ready", disabled: false }, { name: "off1", layout: "ready", disabled: true }];
+  (globalThis as any).localStorage ??= { getItem: () => null, setItem() {} };
+  const view: any = new Palette();
+  view.init({}, { timer: { after() {} }, focus_handle() {}, spawn() {} });
+  view.query = "box";
+  const row = view.rows().find((r: any) => r.e.id === "machine:box");
+  expect(row.e.name).toBe("space.select");
+  ran.length = 0;
+  view.go(row.e);
+  expect(ran).toEqual([["yayla.select", { id: "w" }], ["space.select", { id: "s2" }]]);
+  view.query = "off1";
+  const off = view.rows().find((r: any) => r.e.id === "machine:off1");
+  expect(off.e.name).toBe("app.settings");
+  expect(off.e.args).toEqual({ section: "machines" });
+  view.query = "";
+  expect(view.rows().some((r: any) => String(r.e.id).startsWith("machine:"))).toBe(false);
+  machinesNow = [];
 });

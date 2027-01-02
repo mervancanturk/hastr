@@ -4,7 +4,8 @@
 // The answer lives in shared "hattr.setup": { use: "local" | "remote", account }.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, home, shared, setShared, updates, window } from "herdr";
+import { exec, home, readTextFile, shared, setShared, updates, window } from "herdr";
+import { findHattrHome } from "./hattr-find.js";
 
 const repo = () => updates().hattr?.files ?? updates().hattr?.repo ?? ""; // the repo, or the release bundle's copy
 
@@ -248,6 +249,12 @@ export class Setup {
 
   // HATTR: Hattr's folder is here: its settings, yaylas and mods can come over.
   async findHattr() {
+    // Windows has no sh to ask (and maybe no Git or WSL): read the files instead.
+    if (WINDOWS) {
+      this.hattr = Boolean(await findHattrHome(readTextFile, "windows", home()).catch(() => null));
+      this.notify();
+      return;
+    }
     const r = await sh('[ -d "${XDG_CONFIG_HOME:-$HOME/.config}/hattr-app" ] || [ -d "$HOME/.config/hattr-app" ]').catch(() => null);
     this.hattr = r?.code === 0;
     this.notify();

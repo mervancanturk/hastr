@@ -29,6 +29,10 @@ Hastr is a fork of [Hattr](https://github.com/Cityberry/hattr), which is a fork 
   `Ctrl+Alt+PageUp/PageDown` to step. Settings, color and icon per yayla.
 - **Search across all yayla.** `Ctrl+Shift+K` finds spaces, tabs, terminals and
   agents in every yayla and machine; choosing one switches to its yayla.
+- **Panes from other spaces.** The starred split buttons on a pane's header put a
+  running terminal of any space on a board window (up to 6 tiles); nothing moves.
+  Tabs drag onto each other to split, and `Ctrl+Shift+Y` pops a pane back out
+  into its own tab. Spaces can be paused (hidden, still running).
 - **Servers with no open port.** Hastr sets a server up through your own
   Cloudflare account; nothing on it listens to the internet, not even ssh.
 - **Linux, Windows and macOS**, with a one-line installer.

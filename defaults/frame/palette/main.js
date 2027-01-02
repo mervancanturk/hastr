@@ -9,7 +9,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exists, readdir, readFile } from "fs/promises";
-import { searchTabs, orderGroups, yaylaTag } from "./search.js";
+import { searchTabs, orderGroups, yaylaTag, searchMachines, machineTarget, machineNote } from "./search.js";
 import { appHome, yaylas, commands, layouts, keys, run, theme, themes, settings, props, closeOverlay, openOverlay, shared, window as win } from "herdr";
 
 // The list keeps one height while you move: rows and group titles have fixed
@@ -364,6 +364,11 @@ export default class Palette extends View {
         const place = g.owner && yaylas().length > 1 ? ` · ${g.owner.name}` : "";
         out.push({ id: `tab:${c.ctx.id}`, title: c.name, group: `${g.w.name}${place}`, name: "tab.select", args: { id: c.ctx.id }, words: "", owner: g.owner, found: true });
       }
+    }
+    // HATTR: machines by name: open the first space, or its status in Settings when it is off.
+    for (const m of searchMachines(words)) {
+      const target = machineTarget(m);
+      out.push({ id: `machine:${m.name}`, title: `Machine ${m.name}`, group: machineNote(m), name: target.name, args: target.args, words: "", owner: m.owner, found: true });
     }
     for (const y of yaylas()) {
       if (y.current || y.disabled || !words.every((w) => y.name.toLowerCase().includes(w))) continue;
