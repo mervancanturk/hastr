@@ -40,12 +40,14 @@ const SHIPPED_KEYS: &[&str] = &[
     include_str!("keys/shipped/v0.1.5-keys.json"),
     include_str!("keys/shipped/v0.1.12-keys.json"),
     include_str!("keys/shipped/v0.1.0-beta.3-keys.json"),
+    include_str!("keys/shipped/v0.1.0-beta.6-keys.json"),
 ];
 #[cfg(any(target_os = "macos", test))]
 const SHIPPED_MACOS_KEYS: &[&str] = &[
     include_str!("keys/shipped/v0.1.4-keys.macos.json"),
     include_str!("keys/shipped/v0.1.5-keys.macos.json"),
     include_str!("keys/shipped/v0.1.15-keys.macos.json"),
+    include_str!("keys/shipped/v0.1.0-beta.6-keys.macos.json"),
 ];
 
 /// HATTR: every key file Hastr or an older Hattr shipped, on any OS (what a
@@ -57,6 +59,8 @@ pub fn shipped_texts() -> Vec<&'static str> {
         include_str!("keys/shipped/v0.1.5-keys.json"),
         include_str!("keys/shipped/v0.1.12-keys.json"),
         include_str!("keys/shipped/v0.1.0-beta.3-keys.json"),
+        include_str!("keys/shipped/v0.1.0-beta.6-keys.json"),
+        include_str!("keys/shipped/v0.1.0-beta.6-keys.macos.json"),
         include_str!("keys/shipped/v0.1.4-keys.macos.json"),
         include_str!("keys/shipped/v0.1.5-keys.macos.json"),
         include_str!("keys/shipped/v0.1.15-keys.macos.json"),
@@ -551,7 +555,7 @@ mod tests {
         }
         let keys: super::Sections = serde_json::from_str(include_str!("../defaults/keys.json")).unwrap();
         let global = &keys["global"];
-        for (key, action) in [("ctrl-alt-pagedown", "yayla.next"), ("ctrl-alt-pageup", "yayla.prev"), ("ctrl-alt-3", "yayla.select:3")] {
+        for (key, action) in [("ctrl-shift-y", "pane.pop"), ("ctrl-alt-pagedown", "yayla.next"), ("ctrl-alt-pageup", "yayla.prev"), ("ctrl-alt-3", "yayla.select:3")] {
             assert!(matches!(&global[key], super::Binding::String(a) if a == action), "{key}");
         }
         let select = crate::commands::find("yayla.select").unwrap();

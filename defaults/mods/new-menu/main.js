@@ -1,5 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
+import { openedTerminals } from "./opened.js";
 import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared } from "herdr";
 
 // The last agents each machine reported, shown at once while knownAgents() checks again.
@@ -80,10 +81,28 @@ export default class NewMenu extends View {
       .on_click(() => { if (enabled) { closeOverlay(props().overlay); action(); } })
       .child(icon).child(div().flex_1().child(name)).child(div().text_size(11).text_color(t.dim).child(hint));
   }
+  // The shown yayla's spaces, tabs and terminals; one click puts a terminal on the board.
+  pickList(t, board) {
+    const groups = openedTerminals(spaces(), panes());
+    return v_flex().min_h(0).w_full().h(512).bg(t.popover).p(5).text_size(12.8).id("new-menu-opened").track_focus(this.handle)
+      .on_key_down((e, cx) => { if (e.key === "escape") { this.picking = false; cx.notify(); } })
+      .child(div().px(9).pt(6).pb(4).text_size(11).text_color(t.dim).child(`Put on the board, ${board === "down" ? "below" : "to the right"} (nothing moves)`))
+      .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
+        .children(groups.flatMap(g => [
+          div().px(9).pt(6).pb(2).text_size(11).font_semibold().text_color(t.muted).child(g.space),
+          ...g.rows.map(r => this.row(`opened-${r.terminal}`, div().w(14), `${r.label}`, () => run("board.add", { terminal: r.terminal, direction: board }), r.tab)),
+        ]))
+        .when(groups.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child("No terminals are open."))));
+  }
   render() {
     const t = theme();
     const space = spaces().find(s => s.active);
-    const startAgent = agent => run("tab.new", { space: space?.id, argv: agent.run });
+    // HATTR: opened from a pane's "split with another space's pane" button: plain
+    // rows split that pane with a new terminal, and "Select from opened" lists
+    // the terminals already running, to put one on the board.
+    const { board, pane } = props() ?? {};
+    const startAgent = agent => board ? run("pane.split", { direction: board, pane, argv: agent.run }) : run("tab.new", { space: space?.id, argv: agent.run });
+    if (board && this.picking) return this.pickList(t, board);
     const installed = this.agents.filter(a => a.installed);
     const choices = this.failed ? installed : [...installed, ...this.agents.filter(a => !a.installed).slice(0, 2)];
     return v_flex().min_h(0).w_full().h(Math.min(491, 167 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 31)).bg(t.popover).p(5).text_size(12.8)
@@ -95,7 +114,12 @@ export default class NewMenu extends View {
         closeOverlay(props().overlay);
         startAgent(agent);
       })
-      .child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => run("tab.new", { space: space?.id }), shortcut("tab.new")))
+      .when(Boolean(board), el => el.child(h_flex().id("board-pick").h(31).px(9).gap(10).rounded(7).items_center().flex_none().text_color(t.foreground)
+        .hover(s => s.bg(t.selected)).on_click((_e, cx) => { this.picking = true; cx.notify(); })
+        .child(svg("mods/pane/" + (board === "down" ? "split-down-star" : "split-right-star") + ".svg").size(14))
+        .child(div().flex_1().child("Select from opened"))
+        .child(div().text_size(11).text_color(t.dim).child("any space"))))
+      .child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => board ? run("pane.split", { direction: board, pane }) : run("tab.new", { space: space?.id }), board ? "" : shortcut("tab.new")))
       .child(div().px(9).pt(8).pb(4).text_size(11).text_color(t.dim).child("Start an agent"))
       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
         .children(choices.map((a, i) => this.row(a.key, a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14), a.name,

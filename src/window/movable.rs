@@ -83,6 +83,11 @@ pub fn forget(layout: &str, key: &str) {
     });
 }
 
+/// One kept window's spec (the board reads its rows back from here).
+pub(super) fn kept_spec(layout: &str, key: &str) -> Option<Value> {
+    read().get("kept")?.get(layout)?.get(key).cloned()
+}
+
 fn kept(layout: &str) -> Vec<Value> {
     read().get("kept").and_then(|k| k.get(layout)).and_then(Value::as_object).map(|l| l.values().cloned().collect()).unwrap_or_default()
 }

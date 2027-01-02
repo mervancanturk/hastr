@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home } from "herdr";
+import { openOverlay, panes, props, run, theme, home } from "herdr";
 
 function icon(p, size, color) {
   if (!p?.icon) return null;
@@ -35,6 +35,18 @@ function programInk(theme, background) {
 
 export default class Pane extends View {
   init() { this.hovered = false; }
+
+  // HATTR: the same as a split button, but its menu can also pick a terminal that is already
+  // running in another space (it goes on the board; nothing moves).
+  boardButton(t, id, icon, direction, pane, tip) {
+    return div().id(id).p(3).rounded(4).text_color(t.dim).tooltip(tip)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512, props: { board: direction, pane } });
+      })
+      .child(svg(`mods/pane/${icon}.svg`).size(14));
+  }
 
   button(t, id, icon, command, args) {
     return div()
@@ -88,6 +100,8 @@ export default class Pane extends View {
       .when(this.hovered, el => el
         .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
         .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))
+        .child(this.boardButton(t, `ph-rs-${pane}`, "split-right-star", "right", pane, "Split right with another space's terminal"))
+        .child(this.boardButton(t, `ph-ds-${pane}`, "split-down-star", "down", pane, "Split below with another space's terminal"))
         .child(this.button(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }))
         .child(this.button(t, `ph-x-${pane}`, "close", "pane.close", { pane })));
   }

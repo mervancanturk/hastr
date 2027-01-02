@@ -4,6 +4,7 @@
 //! terminal is a mod. Commands (commands.rs) are the one way to change
 //! anything: keys, mods, menus and agents all run them.
 
+use crate::board;
 use crate::hc::Core;
 mod corners;
 mod floats;
@@ -4106,6 +4107,29 @@ impl AppWindow {
                 self.save_yayla();
                 if self.yayla.current_id() != was { self.reload_config(window, cx); } else { self.publish(cx); }
             }
+            // HATTR: the board, a window of live terminals from any space (board.rs).
+            "board.add" | "board.remove" | "board.clear" => {
+                let rows = movable::kept_spec(&self.layout_name, board::KEY).map(|s| board::rows_of(&s)).unwrap_or_default();
+                let next = match name {
+                    "board.clear" => Ok(Vec::new()),
+                    "board.remove" => Ok(board::remove(&rows, Self::arg(a, "terminal").unwrap_or_default())),
+                    _ => {
+                        let terminal = Self::arg(a, "terminal").unwrap_or_default();
+                        if !self.live.contains_key(terminal) { return self.fail(format!("no running terminal {terminal:?}")) }
+                        match board::Dir::parse(Self::arg(a, "direction")) {
+                            Ok(dir) => board::add(&rows, terminal, dir),
+                            Err(e) => Err(e),
+                        }
+                    }
+                };
+                match next {
+                    Ok(next) => {
+                        self.set_board(next, window, cx);
+                        self.answer(Ok(json!({ "tiles": board::count(&movable::kept_spec(&self.layout_name, board::KEY).map(|s| board::rows_of(&s)).unwrap_or_default()) })));
+                    }
+                    Err(e) => return self.fail(e),
+                }
+            }
             // HATTR: pause a space on this device: hidden everywhere, its terminals keep running.
             "space.pause" | "space.resume" => {
                 let Some(id) = Self::owned(a, "id").or_else(|| self.model.active.clone()) else { return self.fail(format!("{name} needs a space")) };
@@ -5140,6 +5164,18 @@ impl AppWindow {
             self.publish_shown_copies();
         }
         cx.notify();
+    }
+
+    /// Shows the board with these rows (none: closes it). The window is kept, so it returns after a restart.
+    fn set_board(&mut self, rows: board::Rows, window: &mut Window, cx: &mut Context<Self>) {
+        if rows.is_empty() {
+            if let Some(id) = self.overlays.iter().find(|o| o.key.as_deref() == Some(board::KEY)).map(|o| o.id.clone()) {
+                self.remove_overlay(&id, window, cx);
+            }
+            movable::forget(&self.layout_name, board::KEY);
+            return;
+        }
+        self.open_overlay(mods::new_overlay_id(), board::spec(&rows), window, cx);
     }
 
     fn peek_terminal(&mut self, address: &str, window: &mut Window, cx: &mut Context<Self>) {
